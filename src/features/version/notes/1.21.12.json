@@ -1,0 +1,6 @@
+{
+  "date": "2027-01-01",
+  "by": ["ChatGPT"],
+  "title": "Calendário: dias acessíveis ao leitor de tela",
+  "changes": ["Os dias do calendário anunciam data completa, quantidade de eventos, dia atual e estado de seleção; a seleção continua funcionando por teclado."]
+}
