@@ -20,6 +20,7 @@ import type { Transaction, ModuleBalances, CategoryDataPoint, Account, Recurring
 import { fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
 import { computeCashflowTimeline, firstNegativeDate } from '../lib/cashflowTimeline';
 import { registeredBillPayments } from '../features/recurring/detectedBills';
+import { occurrenceRegistered, scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvestmentMovement } from '../utils/transactionUtils';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { CreditCardWithMetrics } from '../shared/types/transaction';
@@ -380,11 +381,18 @@ export default function DashboardContent({
   const missingDatedCommitment = billsState?.bills.some(b =>
     b.status !== 'paga' && b.dueDate <= lastDayISO
     && (b.kind === 'divida' || b.dueDate <= todayISO || b.status === 'a_conferir'));
+  // Receita vencida ainda não registrada também fica fora da série (inicia amanhã).
+  const missingDatedIncome = recurringTasks.some(task => {
+    if (task.active === false || !isIncome(task.type ?? '') || occurrenceRegistered(task, todayYYYYMM)) return false;
+    if (task.frequency === 'anual' && (task.dueMonth ?? 1) !== today.getMonth() + 1) return false;
+    const due = scheduledDueDate(new Date(today.getFullYear(), today.getMonth(), 1), task);
+    return due !== null && todayLocalISO(due) <= todayISO;
+  });
   const riskSeriesReady = !!billsState && !billsState.failed && !billsState.loading
     && debtSources?.status === 'ready' && spendingPowerNotice === null
     && saldoIsCash && cashForecastBalanceReady && cashForecastNotice === null
     && creditCardScheduleStatus === 'ready' && cardsWithUnconfirmedPayment.size === 0
-    && !missingDatedCommitment;
+    && !missingDatedCommitment && !missingDatedIncome;
   const closingCents = riskSeriesReady
     ? (todayISO === lastDayISO ? toCentavos(saldo) : cashTimeline.find(p => p.date === lastDayISO)?.balanceCents ?? null)
     : null;
@@ -394,8 +402,14 @@ export default function DashboardContent({
       ? firstNegativeDate(cashTimeline.filter(p => p.date <= lastDayISO))
       : null;
   const cashRisk = riskDate ? { date: riskDate, closesPositive: closingCents !== null && closingCents > 0 } : undefined;
-  const riskCoverageWarning = billsState && hasFinancialData && missingDatedCommitment
-    ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção.' : null;
+  const riskCoverageWarning = billsState && hasFinancialData
+    ? missingDatedCommitment && missingDatedIncome
+      ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção e receita recorrente vencida sem registro.'
+      : missingDatedCommitment
+        ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção.'
+        : missingDatedIncome
+          ? 'Data de risco pausada: há receita recorrente vencida sem registro.' : null
+    : null;
   const billWarning = billsState
     ? billsState.failed || billsState.loading
       ? 'A situação atual das contas precisa ser confirmada.'

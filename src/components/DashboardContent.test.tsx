@@ -465,6 +465,19 @@ describe('DashboardContent budget alerts', () => {
       expect(risk).toHaveTextContent('Mesmo com fechamento estimado positivo');
       fireEvent.click(risk);
       expect(setCurrentPageMock).toHaveBeenCalledWith('hoje-projecoes');
+      // A série começa amanhã: receita vencida hoje ou antes e ainda não registrada
+      // não pode gerar uma data de falta de caixa falsamente precisa.
+      for (const dueDay of [15, 14]) {
+        const tasks = [recurringTasks[0]!, { ...recurringTasks[1]!, dueDay }];
+        rerender(dashboardElement(transactions, { ...params, recurringTasks: tasks,
+          debtSources: { ...debtSources, tasks } }));
+        expect(screen.queryByRole('button', { name: /Risco de falta de caixa/ })).not.toBeInTheDocument();
+        expect(screen.getByText(/receita recorrente vencida sem registro/)).toBeInTheDocument();
+      }
+      const confirmedTasks = [recurringTasks[0]!, { ...recurringTasks[1]!, dueDay: 15, lastExecutedMonth: '2026-12' }];
+      rerender(dashboardElement(transactions, { ...params, recurringTasks: confirmedTasks,
+        debtSources: { ...debtSources, tasks: confirmedTasks } }));
+      expect(screen.getByRole('button', { name: /Risco de falta de caixa em 17\/12/ })).toBeInTheDocument();
       // Com parcela não contemplada na série, não mostrar uma data falsamente precisa.
       rerender(dashboardElement(transactions, { ...params, billsState: { ...billsState, bills: [
         ...bills, mapBill({ kind: 'divida', ref_id: 'loan', month: '2026-12', description: 'Parcela',
