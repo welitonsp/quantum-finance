@@ -756,18 +756,27 @@ describe('DashboardContent budget alerts', () => {
     }
   });
 
-  it('preserva vencimentos cadastrados mas não mostra gráfico ou estimativa de histórico parcial', () => {
-    renderDashboard([], {
-      historyCoverage: 'partial',
-      recurringTasks: [{ id: 'internet', description: 'Internet sintética', type: 'saida', active: true,
-        dueDay: 1, value: 89, category: 'Outros', value_cents: cents(8900) }],
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
-    const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
-    expect(weekly.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
-    expect(weekly.queryByLabelText('Fluxo de caixa semanal')).not.toBeInTheDocument();
-    expect(weekly.queryByText('Resultado estimado em 2 semanas')).not.toBeInTheDocument();
-    expect(weekly.getByText('Internet sintética')).toBeInTheDocument();
+  it.each([
+    [new Date(2026, 11, 31, 12), 1],
+    [new Date(2027, 0, 1, 12), 2],
+  ] as const)('preserva vencimentos cadastrados mas não mostra gráfico ou estimativa de histórico parcial (%s)', (now, occurrences) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(now);
+      renderDashboard([], {
+        historyCoverage: 'partial',
+        recurringTasks: [{ id: 'internet', description: 'Internet sintética', type: 'saida', active: true,
+          dueDay: 1, value: 89, category: 'Outros', value_cents: cents(8900) }],
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Projeções' }));
+      const weekly = within(screen.getByRole('region', { name: 'Fluxo de Caixa Semanal' }));
+      expect(weekly.getByRole('status')).toHaveTextContent('Ainda faltam lançamentos');
+      expect(weekly.queryByLabelText('Fluxo de caixa semanal')).not.toBeInTheDocument();
+      expect(weekly.queryByText('Resultado estimado em 2 semanas')).not.toBeInTheDocument();
+      expect(weekly.getAllByText('Internet sintética')).toHaveLength(occurrences);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(['loading', 'unavailable'] as const)('não projeta sem recorrentes, mas preserva o histórico (%s)', (recurringStatus) => {
