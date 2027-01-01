@@ -22,6 +22,7 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
   const cfg = ZONE_CONFIG[power.zone];
   const isNegative = power.availableCents < 0;
   const reserved = power.reservedCents ?? 0;
+  const hasDebt = (power.debtCommitmentsCents ?? 0) > 0;
   const absCents = Math.abs(power.availableCents) as Centavos;
 
   return (
@@ -44,7 +45,7 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
       <div className="my-2 grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-x-3">
         <SourceAmount label={reserved ? 'Conta corrente' : 'Saldo'} destination="Contas" page="accounts" amount={formatBRL(power.saldoCents)} onOpenSource={onOpenSource} />
         {power.pendingCommitmentsCents > 0 && (
-          <SourceAmount label="Fixos" destination="Contas a pagar" page="contas-a-pagar"
+          <SourceAmount label={hasDebt ? "Contas e parcelas" : "Fixos"} destination="Contas a pagar" page="contas-a-pagar"
             amount={`−${formatBRL(power.pendingCommitmentsCents)}`} deduction onOpenSource={onOpenSource} />
         )}
         {power.cardInvoiceCents > 0 && (
@@ -57,12 +58,12 @@ export function SpendingPowerBadge({ power, remainingDays, onOpenSource, onOpenF
           Como calculamos
         </summary>
         <div className="space-y-2 pb-3 text-[13px] text-quantum-fgMuted [overflow-wrap:anywhere]">
-          <p>Estimativa após os fixos e faturas acima; não é a previsão de fechamento do mês. O valor por dia é uma referência, não um limite seguro.</p>
+          <p>Estimativa após {hasDebt ? "as contas, parcelas e faturas" : "os fixos e faturas"} acima; não é a previsão de fechamento do mês. O valor por dia é uma referência, não um limite seguro.</p>
           {reserved > 0 && (
             <p>Fora da conta: {formatBRL(reserved as Centavos)} em poupança e investimentos.</p>
           )}
           {power.pendingCommitments.length > 0 && (
-            <ul aria-label="Despesas fixas que entraram no cálculo" className="divide-y divide-quantum-border">
+            <ul aria-label={hasDebt ? "Contas e parcelas que entraram no cálculo" : "Despesas fixas que entraram no cálculo"} className="divide-y divide-quantum-border">
               {power.pendingCommitments.map(item => (
                 <li key={item.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
                   <span className="min-w-0">{item.label}</span>

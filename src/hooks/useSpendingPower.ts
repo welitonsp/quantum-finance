@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 import type { Account, RecurringTask } from '../shared/types/transaction';
+import type { Bill } from '../features/bills/bills';
 import { isIncome } from '../utils/transactionUtils';
 
 /** Reserva: guardada para outro fim, não entra no dinheiro do dia a dia. */
@@ -21,6 +22,16 @@ export function onlyReserveAccounts(accounts: readonly Account[]): boolean {
 
 export type SpendingZone = 'safe' | 'caution' | 'danger';
 
+export type CommitmentsIssue = 'loading' | 'unavailable' | 'review';
+
+export interface BillsRead {
+  status: 'ready' | 'loading' | 'unavailable';
+  bills: readonly Bill[];
+  today: string;
+}
+
+type Commitment = { id: string; label: string; amountCents: Centavos };
+
 export interface SpendingPower {
   availableCents: Centavos;
   /** Saldo usado na conta, já sem a reserva. */
@@ -28,7 +39,11 @@ export interface SpendingPower {
   /** Poupança e investimentos que ficaram de fora (0 quando nada foi separado). */
   reservedCents?: Centavos;
   pendingCommitmentsCents: Centavos;
-  pendingCommitments: ReadonlyArray<{ id: string; label: string; amountCents: Centavos }>;
+  pendingCommitments: ReadonlyArray<Commitment>;
+  /** Parte dos compromissos já incluída em pendingCommitmentsCents, não um desconto extra. */
+  debtCommitmentsCents?: Centavos;
+  /** Se presente, nenhum consumidor pode divulgar a margem como confirmada. */
+  commitmentsIssue?: CommitmentsIssue;
   cardInvoiceCents: Centavos;
   zone: SpendingZone;
 }
@@ -54,6 +69,67 @@ interface Props {
    * de caixa, em que `saldo` é a soma dos saldos de hoje das contas.
    */
   reservedCents?: Centavos;
+  /** Leitura canônica de Contas a pagar, com competência civil. */
+  billsRead?: BillsRead;
+}
+
+/**
+ * A ocorrência confirmada pelo banco prevalece sobre o cadastro. Faturas não
+ * entram aqui (são descontadas uma vez pelo motor de cartões). Nenhuma previsão
+ * do extrato é uma obrigação confirmada. Em dúvida, a margem fica indisponível.
+ */
+function confirmedCommitments(
+  read: BillsRead, month: string, tasks: RecurringTask[], recurring: Commitment[],
+): { items: Commitment[]; debtCents: Centavos; issue?: CommitmentsIssue } {
+  const fail = (issue: CommitmentsIssue) => ({ items: [], debtCents: 0 as Centavos, issue });
+  if (read.status !== 'ready') return fail(read.status);
+  if (read.today.slice(0, 7) !== month) return fail('review');
+  const ids = new Set<string>();
+  const fixedIds = new Set<string>();
+  const open: Bill[] = [];
+  let debtCents = 0;
+  for (const bill of read.bills) {
+    if (bill.dueDate.slice(0, 7) > month) continue;
+    const key = `${bill.kind}:${bill.key}`;
+    if (ids.has(key)) return fail('review');
+    ids.add(key);
+    if (bill.kind === 'conta' && bill.month === month) fixedIds.add(bill.refId);
+    if (bill.status === 'a_conferir') return fail('review');
+    if (bill.status === 'paga') {
+      if (!bill.paidOn || bill.paidOn > read.today) return fail('review');
+      continue;
+    }
+    if (bill.kind === 'cartao') continue;
+    if (!Number.isSafeInteger(bill.amountCents) || bill.amountCents <= 0) return fail('review');
+    if (bill.kind === 'divida') {
+      if (bill.status === 'a_vencer' && bill.dueDate < read.today) return fail('review');
+      debtCents += bill.amountCents;
+      if (!Number.isSafeInteger(debtCents)) return fail('review');
+    }
+    open.push(bill);
+  }
+
+  // Um cadastro de conta não pode ser abatido outra vez como dívida se sua
+  // identidade for duvidosa. Igualdade só sinaliza conferência, nunca concilia.
+  const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const fixed = open.filter(b => b.kind === 'conta');
+  if (open.some(b => b.kind === 'divida' && fixed.some(f =>
+    f.amountCents === b.amountCents && (f.dueDate === b.dueDate || normalize(f.description) === normalize(b.description)),
+  ))) return fail('review');
+
+  // my_bills não inclui fixos que ainda serão lançados no cartão.
+  const onCard = new Set(tasks.filter(t => t.cardId).map(t => t.id));
+  if (recurring.some(item => !onCard.has(item.id) && !fixedIds.has(item.id))) return fail('review');
+  const items = [
+    ...open.map(b => ({
+      id: `${b.kind}:${b.key}`, label: b.kind === 'divida' ? `Parcela: ${b.description}` : b.description,
+      amountCents: b.amountCents,
+    })),
+    ...recurring.filter(item => onCard.has(item.id)),
+  ];
+  if (items.some(i => !Number.isSafeInteger(i.amountCents) || i.amountCents <= 0)
+    || !Number.isSafeInteger(items.reduce((sum, i) => sum + i.amountCents, 0))) return fail('review');
+  return { items, debtCents: debtCents as Centavos };
 }
 
 /**
@@ -70,12 +146,13 @@ export function useSpendingPower({
   currentYYYYMM,
   subtractCardInvoice = false,
   reservedCents = 0 as Centavos,
+  billsRead,
 }: Props): SpendingPower {
   return useMemo(() => {
     const saldoCents = (toCentavos(saldo) - reservedCents) as Centavos;
 
     // Soma apenas saídas fixas mensais que ainda não foram registradas este mês.
-    const pendingCommitments = recurringTasks
+    const recurring = recurringTasks
       .filter(t =>
         t.active && scheduledDueDate(parseTxDate(currentYYYYMM + '-01'), t) &&
         !isIncome(t.type ?? '') &&
@@ -84,6 +161,8 @@ export function useSpendingPower({
         !occurrenceRegistered(t, currentYYYYMM),
       )
       .map(t => ({ id: t.id, label: t.description, amountCents: t.value_cents ?? toCentavos(t.value) }));
+    const confirmed = billsRead ? confirmedCommitments(billsRead, currentYYYYMM, recurringTasks, recurring) : undefined;
+    const pendingCommitments = confirmed?.items ?? recurring;
     const pendingCommitmentsCents = pendingCommitments.reduce((sum, t) => sum + t.amountCents, 0) as Centavos;
 
     const invoiceCents = (
@@ -109,8 +188,10 @@ export function useSpendingPower({
       reservedCents,
       pendingCommitmentsCents,
       pendingCommitments,
+      ...(confirmed ? { debtCommitmentsCents: confirmed.debtCents } : {}),
+      ...(confirmed?.issue ? { commitmentsIssue: confirmed.issue } : {}),
       cardInvoiceCents: invoiceCents,
       zone,
     };
-  }, [saldo, recurringTasks, cardInvoiceCents, currentYYYYMM, subtractCardInvoice, reservedCents]);
+  }, [saldo, recurringTasks, cardInvoiceCents, currentYYYYMM, subtractCardInvoice, reservedCents, billsRead]);
 }
