@@ -62,12 +62,13 @@ const BUDGET_OPTIONS = {
   ascending: false,
   map: mapBudgetRow,
   loadOp: 'budgets_load',
+  verifyFullCount: true,
 } as const;
 
 export function useBudgetStoreSupabase(uid: string): BudgetStore {
   // Depois de gravar, recarrega todas as telas abertas que leem os orçamentos
   // (o Plano do mês e Orçamentos por categoria ficam na mesma página).
-  const { items, loading, refreshEverywhere: refresh } = useSupabaseTable<BudgetRow, Budget>(uid, BUDGET_OPTIONS);
+  const { items, loading, error, readyForEstimates, refreshEverywhere: refresh } = useSupabaseTable<BudgetRow, Budget>(uid, BUDGET_OPTIONS);
 
   const addBudget = useCallback(async (data: BudgetWriteData): Promise<void> => {
     if (!uid) return;
@@ -101,5 +102,6 @@ export function useBudgetStoreSupabase(uid: string): BudgetStore {
     await refresh();
   }, [uid, refresh]);
 
-  return { budgets: items, loading, addBudget, removeBudget, updateBudget };
+  return { budgets: items, loading, coverage: loading ? 'loading' : error || !readyForEstimates ? 'unavailable' : 'ready',
+    addBudget, removeBudget, updateBudget };
 }

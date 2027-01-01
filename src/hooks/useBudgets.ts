@@ -49,6 +49,7 @@ export interface UseBudgetsReturn {
   budgets:      BudgetWithCarry[];
   insights:     BudgetInsight[];
   loading:      boolean;
+  coverage?: 'loading' | 'unavailable' | 'ready';
   addBudget:    (data: BudgetWriteData) => Promise<void>;
   removeBudget: (id: string) => Promise<void>;
   updateBudget: (id: string, data: Partial<BudgetWriteData>) => Promise<void>;
@@ -86,6 +87,7 @@ const STATUS_RANK: Record<BudgetInsight['status'], number> = { danger: 0, warnin
 export interface BudgetStore {
   budgets:      Budget[];
   loading:      boolean;
+  coverage?: 'loading' | 'unavailable' | 'ready';
   addBudget:    (data: BudgetWriteData) => Promise<void>;
   removeBudget: (id: string) => Promise<void>;
   updateBudget: (id: string, data: Partial<BudgetWriteData>) => Promise<void>;
@@ -101,16 +103,17 @@ const useBudgetStore: (uid: string) => BudgetStore =
 export function useBudgets(
   uid: string,
   transactions: Transaction[],
-  { historyComplete = false }: { historyComplete?: boolean } = {},
+  { historyComplete = false, includeInsights = true }: { historyComplete?: boolean; includeInsights?: boolean } = {},
 ): UseBudgetsReturn {
-  const { budgets: stored, loading, addBudget, removeBudget, updateBudget } = useBudgetStore(uid);
-  const budgets = useMemo(
-    () => withCarryOver(stored, transactions, { currentMonth: currentMonthStr(), historyComplete }),
-    [stored, transactions, historyComplete],
-  );
-
+  const { budgets: stored, loading, coverage, addBudget, removeBudget, updateBudget } = useBudgetStore(uid);
   const today = todayLocalISO();
+  const month = today.slice(0, 7);
+  const budgets = useMemo(
+    () => withCarryOver(stored, transactions, { currentMonth: month, historyComplete: historyComplete && (coverage === undefined || coverage === 'ready') }),
+    [stored, transactions, historyComplete, coverage, month],
+  );
   const insights = useMemo<BudgetInsight[]>(() => {
+    if (!includeInsights) return [];
     return budgets
       .map(budget => {
         const spentCents = categorySpend(transactions,budget.category,budget.month);
@@ -156,7 +159,7 @@ export function useBudgets(
         const tier = STATUS_RANK[a.status] - STATUS_RANK[b.status];
         return tier !== 0 ? tier : b.progress - a.progress;
       });
-  }, [budgets, transactions, today, historyComplete]);
+  }, [budgets, transactions, today, historyComplete, includeInsights]);
 
-  return { budgets, insights, loading, addBudget, removeBudget, updateBudget };
+  return { budgets, insights, loading, ...(coverage ? { coverage } : {}), addBudget, removeBudget, updateBudget };
 }

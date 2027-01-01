@@ -271,9 +271,11 @@ export default function DashboardContent({
   const forecast = useForecast(txSet, saldo, cashTimeline, forecastEvents, briefingAllowed && briefingForecastAvailable, isRegisteredBill);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
-  const { budgets, insights: budgetInsights, loading: budgetsLoading } = useBudgets(user?.uid ?? '', txSet, { historyComplete: historyReady });
+  const { budgets, insights: budgetInsights, loading: budgetsLoading, coverage: budgetCoverage } = useBudgets(user?.uid ?? '', txSet, { historyComplete: historyReady, includeInsights: view === 'saude' });
   const dailyBriefingNotice = dailyBriefingNoticeFor(historyCoverage);
-  const budgetCoverageNotice = budgetCoverageNoticeFor(historyCoverage);
+  const budgetCoverageNotice = budgetCoverageNoticeFor(historyCoverage)
+    ?? (budgetsLoading || budgetCoverage === 'loading' ? 'Carregando orçamentos para os alertas…'
+      : budgetCoverage === 'unavailable' ? 'Não foi possível confirmar os orçamentos.' : null);
   const budgetAlerts = useMemo(
     () => budgetCoverageNotice === null && !budgetsLoading
       ? calculateBudgetAlerts(budgets.filter(b => b.month === todayYYYYMM), txSet) : [],
@@ -599,7 +601,6 @@ export default function DashboardContent({
           cardsStatus={creditCardScheduleStatus}
           invoiceHistoryReady={historyReady}
           cardsWithUnconfirmedPayment={cardsWithUnconfirmedPayment}
-          loading={budgetsLoading}
           otherWarning={foldWarning}
         />
       </motion.div>
@@ -693,18 +694,21 @@ export default function DashboardContent({
             {/* Briefing diário — top 3 insights determinísticos */}
             <motion.div variants={itemVariants}>
               {dailyBriefingNotice === null ? (
+                <>
                 <DailyBriefingCard
                   transactions={txSet}
                   accounts={accounts}
                   cardOpenInvoicesCents={cardOwedCents}
                   currentMonth={todayYYYYMM}
-                  budgets={budgets}
+                  budgets={budgetCoverageNotice === null ? budgets : []}
                   {...(briefingAllowed && recurringStatus === 'ready' && historyReady && !viewingOtherMonth ? { tasks: recurringTasks } : {})}
                   forecastStatus={recurringStatus}
                   pendingRecurringIncomeCents={pendingIncomeCents}
                   onNavigate={setCurrentPage}
-                  onPropose={handleInsightPropose}
+                  {...(budgetCoverageNotice === null ? { onPropose: handleInsightPropose } : {})}
                 />
+                {budgetCoverageNotice && <p role="status" className="text-sm text-quantum-fgMuted">{budgetCoverageNotice}</p>}
+                </>
               ) : (
                 <p role="status" className="text-sm text-quantum-fgMuted">{dailyBriefingNotice}</p>
               )}
@@ -769,7 +773,7 @@ export default function DashboardContent({
                 : 'Projeção do Briefing IA pausada. Faturas ou recorrências não confirmadas.')
             : null)}
           briefing={{
-            uid: user?.uid ?? '', kpis, categoryData: dashCategoryData, timeRange, dataLoading: dashLoading, budgets: budgetInsights,
+            uid: user?.uid ?? '', kpis, categoryData: dashCategoryData, timeRange, dataLoading: dashLoading, budgets: budgetCoverageNotice === null ? budgetInsights : [],
           }}
           forecast={briefingForecastAvailable && !riskCoverageWarning ? forecast : null}
         />

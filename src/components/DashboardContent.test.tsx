@@ -488,6 +488,49 @@ describe('DashboardContent budget alerts', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('evita calcular insights de todos os meses fora da aba Saúde', () => {
+    renderDashboard([transaction({})]);
+    expect(mockUseBudgets).toHaveBeenLastCalledWith('uid-dashboard', expect.any(Array), expect.objectContaining({ includeInsights: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aba Saúde' }));
+    expect(mockUseBudgets).toHaveBeenLastCalledWith('uid-dashboard', expect.any(Array), expect.objectContaining({ includeInsights: true }));
+  });
+
+  it('orçamento indisponível não vira lista vazia confirmada nem esconde vencimento presente', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 12));
+      mockUseBudgets.mockReturnValue({ budgets: [], insights: [], loading: false, coverage: 'unavailable' });
+      const { rerender } = renderDashboard([transaction({ date: '2026-12-15' })]);
+      const alerts = () => within(screen.getByRole('region', { name: 'Alertas e ações urgentes' }));
+      expect(alerts().getByRole('status')).toHaveTextContent('Não foi possível confirmar os orçamentos');
+      expect(screen.queryByText('Alertas — Tudo sob controle')).not.toBeInTheDocument();
+      rerender(dashboardElement([transaction({ date: '2026-12-15' })], { recurringTasks: [{
+        id: 'r1', active: true, description: 'Aluguel', dueDay: 15, value: 100, category: 'Moradia', type: 'saida', frequency: 'mensal',
+      }] }));
+      expect(alerts().getByRole('button', { name: /Aluguel/ })).toBeInTheDocument();
+      expect(alerts().getByRole('status')).toHaveTextContent('Não foi possível confirmar os orçamentos');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('não oferece criar orçamento no Briefing até confirmar a lista existente', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 15, 12));
+      const entries = [3, 4, 5, 6, 7].map(day => transaction({ id: `history-${day}`,
+        category: 'Alimentação', date: `2026-11-0${day}`, value_cents: cents(1000) }));
+      entries.push(transaction({ id: 'anomaly', category: 'Alimentação', date: '2026-12-10', value_cents: cents(100000) }));
+      mockUseBudgets.mockReturnValue({ budgets: [], insights: [], loading: false, coverage: 'unavailable' });
+      const { rerender } = renderDashboard(entries);
+      fireEvent.click(screen.getByRole('button', { name: 'Aba Metas' }));
+      expect(await screen.findByText(/Alimentação:.*acima da média/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Criar orçamento' })).not.toBeInTheDocument();
+      expect(screen.getByText('Não foi possível confirmar os orçamentos.')).toBeInTheDocument();
+      mockUseBudgets.mockReturnValue({ budgets: [], insights: [], loading: false, coverage: 'ready' });
+      rerender(dashboardElement(entries));
+      expect(screen.getByRole('button', { name: 'Criar orçamento' })).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('H3: alertas usam só o mês civil e vencimento de hoje vem antes de orçamento', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
