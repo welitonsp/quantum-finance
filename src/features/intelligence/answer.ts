@@ -147,6 +147,12 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
         ' são bens. Faturas e dívidas ativas somam ' + brl(liabilities) + '. Bens não entram no saldo livre.';
     }
     case 'forecast': {
+      const issue = context.commitmentsIssue ?? q.power?.commitmentsIssue;
+      if (issue) return 'A projeção está pausada. ' + (issue === 'loading'
+        ? 'Aguarde a conferência das contas e parcelas.'
+        : issue === 'unavailable'
+          ? 'Não foi possível conferir as contas e parcelas.'
+          : 'Confira possíveis pagamentos e compromissos em Contas a pagar antes de estimar a data de risco.');
       if (!tasks || !cards || !debts || cash === null || invoices === null) return unavailable;
       // A série atual de 90 dias não inclui as parcelas das dívidas nem vencimentos
       // de hoje/anteriores. Não informe data precisa quando a cobertura é incompleta.
