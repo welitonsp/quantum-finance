@@ -181,6 +181,7 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
     for (const month of months) {
       const dueDate = debtDue(debt.dueDayOfMonth, month);
       if (dueDate <= horizon || dueDate < debt.startDate) continue;
+      if (bills.some(b => b.kind === 'divida' && b.refId === debt.id && b.month === month)) continue;
       const cents = next();
       if (cents <= 0) break;
       items.push({ key: `divida:${debt.id}:${month}`, group: 'divida', description: debt.name, detail: 'Parcela', dueDate, cents, status: 'a_vencer' });
@@ -243,4 +244,54 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
       };
     }),
   };
+}
+
+/** Usa a mesma agenda de Contas a pagar. null exige conferência, [] é uma agenda vazia. */
+export function debtSchedule(today: string, bills: readonly Bill[] | null | undefined,
+  debts: readonly Debt[], transactions: readonly Transaction[], tasks: readonly RecurringTask[], days = 90) {
+  const active = debts.filter(d => d.active && d.remainingCents > 0 && !isPayrollLoanDebt(d));
+  if (bills === null) return null;
+  if (bills === undefined) return active.length ? null : [];
+  const end = addDays(today, days);
+  const rows = bills.filter(b => b.kind === 'divida');
+  const ids = new Set(active.map(d => d.id));
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.key)) return null;
+    seen.add(row.key);
+    if (row.status === 'paga') {
+      if (!row.paidOn || row.paidOn > today) return null;
+    } else if (row.status !== 'a_vencer' || row.dueDate <= today || !ids.has(row.refId)
+      || row.month !== row.dueDate.slice(0, 7) || row.amountCents <= 0) return null;
+  }
+  const boundary = addDays(today, BANK_DAYS);
+  for (const d of active) {
+    if (d.paidInstallments >= d.installments || !Number.isFinite(d.interestRate)
+      || !Number.isInteger(d.dueDayOfMonth) || d.dueDayOfMonth < 1 || d.dueDayOfMonth > 31) return null;
+    // Uma ocorrência ausente na janela do banco não é uma parcela de valor zero.
+    let remaining = d.installments - d.paidInstallments;
+    for (let m = today.slice(0, 7); m <= boundary.slice(0, 7) && remaining > 0; m = addMonths(m, 1)) {
+      const due = debtDue(d.dueDayOfMonth, m);
+      if (due <= today || due < d.startDate || due > boundary || due > end) continue;
+      const row = rows.find(r => r.refId === d.id && r.month === m);
+      if (!row) return null;
+      if (row.status !== 'paga') remaining--;
+    }
+  }
+  const plan = buildMonthlyDebts({ today, bills: rows, debts: active, cards: [], tasks: [], transactions: [] });
+  const events = plan.months.flatMap(m => m.items).filter(i => i.group === 'divida'
+    && i.status !== 'paga' && i.dueDate > today && i.dueDate <= end);
+  for (const e of events) {
+    if (!Number.isSafeInteger(e.cents) || e.cents <= 0) return null;
+    // Possível duplicidade: nunca conciliar automaticamente por valor e data.
+    if (transactions.some(t => !t.isDeleted && !t.deletedAt && !t.cardId && t.installmentGroupId
+      && isExpense(t.type) && t.date === e.dueDate && t.value_cents === e.cents)) return null;
+    for (const task of tasks) {
+      if (!task.active || task.cardId || isRecurringIncome(task) || recurringCents(task) !== e.cents) continue;
+      if (task.frequency === 'anual' && task.dueMonth !== Number(e.dueDate.slice(5, 7))) continue;
+      const due = scheduledDueDate(new Date(e.dueDate + 'T12:00:00'), task);
+      if (due && todayLocalISO(due) === e.dueDate) return null;
+    }
+  }
+  return events;
 }

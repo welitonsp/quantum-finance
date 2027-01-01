@@ -178,6 +178,7 @@ export function computeCashflowTimeline(params: {
   recurringTasks: RecurringTask[];
   today: string;
   historyComplete?: boolean;
+  debtEvents?: readonly { dueDate: string; description: string; cents: Centavos }[] | undefined;
   daysAhead?: number;
   incomeScenario?: IncomeScenario;
   /**
@@ -233,6 +234,13 @@ export function computeCashflowTimeline(params: {
       direction:   isIn ? 'in' : 'out',
     });
     installmentsByDate.set(tx.date, events);
+  }
+
+  for (const part of params.debtEvents ?? []) {
+    if (part.dueDate <= today || part.dueDate >= endDate) continue;
+    const events = installmentsByDate.get(part.dueDate) ?? [];
+    events.push({ type: 'installment', direction: 'out', amountCents: part.cents, description: part.description });
+    installmentsByDate.set(part.dueDate, events);
   }
 
   // Filter active recurring tasks, exclude those covered by installments

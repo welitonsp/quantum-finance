@@ -1,14 +1,13 @@
 import { categorySpend, budgetProjection } from '../../lib/budgetProjection';
 import type { Continuation, PurchaseReference } from './continuity';
 import { formatBRL as brl, type Centavos } from '../../shared/types/money';
-import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { computeCashflowTimeline, firstNegativeDate, usesWeeklyCash } from '../../lib/cashflowTimeline';
 import { detectarTarifas } from '../../lib/antiTarifaEngine';
 import { withCarryOver } from '../../lib/budgetCarryOver';
 import { budgetSpentCents, isIncome } from '../../utils/transactionUtils';
 import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
 import { occurrenceRegistered, scheduledDueDate } from '../simulation/recurringDueDate';
-import { buildMonthlyDebts } from '../bills/monthlyDebt';
+import { buildMonthlyDebts, debtSchedule } from '../bills/monthlyDebt';
 import { nextPayrollPayment } from '../remuneracao/payrollReference';
 import { readPayrollPref } from '../remuneracao/payrollPayDay';
 import { readHidden } from '../recurring/hiddenBills';
@@ -154,11 +153,8 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
           ? 'Não foi possível conferir as contas e parcelas.'
           : 'Confira possíveis pagamentos e compromissos em Contas a pagar antes de estimar a data de risco.');
       if (!tasks || !cards || !debts || cash === null || invoices === null) return unavailable;
-      // A série atual de 90 dias não inclui as parcelas das dívidas nem vencimentos
-      // de hoje/anteriores. Não informe data precisa quando a cobertura é incompleta.
-      if (context.bills === null || (context.bills !== undefined
-        && (debts.some(d => d.active && d.remainingCents > 0 && !isPayrollLoanDebt(d))
-          || context.bills.some(b => b.status !== 'paga' && (b.kind === 'divida' || b.dueDate <= today || b.status === 'a_conferir'))))) {
+      const debtEvents = debtSchedule(today, context.bills, debts, transactions, tasks);
+      if (!debtEvents || context.bills?.some(b => b.status !== 'paga' && (b.dueDate <= today || b.status === 'a_conferir'))) {
         return 'A projeção está pausada para evitar uma data de risco incompleta. Confira as parcelas e os vencimentos em Contas a pagar.';
       }
       const reference = parseTxDate(today);
@@ -174,12 +170,12 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
       const dna = gemeloData({ recurringTasks: tasks, creditCards: cards, debts, transactions, confirmedCashBasis:true,
         historicalIncomeCents: history.stats.receitaTotalCents as Centavos, historicalExpenseCents: history.stats.despesaTotalCents as Centavos },today);
       if (dna.hasUnverifiedClosedInvoices || dna.hasUnverifiedPaymentDates) return unavailable;
-      const timeline = computeCashflowTimeline({ currentBalanceCents: cash, transactions, recurringTasks: tasks, cards, today, historyComplete:true, daysAhead:90, incomeScenario:'median' });
+      const timeline = computeCashflowTimeline({ debtEvents, currentBalanceCents: cash, transactions, recurringTasks: tasks, cards, today, historyComplete:true, daysAhead:90, incomeScenario:'median' });
       const risk = firstNegativeDate(timeline);
       return join(risk ? 'A Timeline estima caixa negativo em ' + dateBR(risk) + '. Confira os pagamentos anteriores a essa data.'
         : 'A Timeline não sinaliza caixa negativo nos próximos 90 dias no cenário mediano.',
         usesWeeklyCash(timeline) ? 'Distribuí os gastos variáveis de caixa pelo dia da semana. O padrão teve erro acumulado menor em pelo menos 3 das 4 semanas testadas. O total semanal foi mantido.' : undefined,
-        'Gêmeo Financeiro · parcelas mensais de dívidas de ' + brl(dna.debtPaymentsCents) + '. A Timeline pode não incluir dívidas sem lançamento. Não somei os dois cenários nem usei o saldo livre como caixa inicial.');
+        'Gêmeo Financeiro · parcelas mensais de dívidas de ' + brl(dna.debtPaymentsCents) + '. A Timeline considera as parcelas previstas nos vencimentos. Não somei os dois cenários nem usei o saldo livre como caixa inicial.');
     }
     case 'business': {
       const f = taggedFlow(transactions,periodKey,today);
