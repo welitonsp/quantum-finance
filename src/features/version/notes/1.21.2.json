@@ -7,6 +7,7 @@
   "changes": [
     "Marcar itens em dois aparelhos ao mesmo tempo não apaga mais a marca do outro. Se os dois informarem preços diferentes para o mesmo item, o app avisa em vez de trocar.",
     "A lista nova entra inteira de uma vez. Se a internet cair, salvar de novo não cria outra.",
-    "Os preços da nota fiscal são gravados juntos, e repetir depois de uma falha não duplica. Continua valendo o limite de 240 preços por hora."
+    "Os preços da nota fiscal são gravados juntos, e repetir depois de uma falha não duplica. Continua valendo o limite de 240 preços por hora.",
+    "Dívidas: os valores de cada cartão ocupam a linha inteira também quando não há fatura aberta."
   ]
 }
