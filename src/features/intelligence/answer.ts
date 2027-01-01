@@ -1,10 +1,13 @@
 import { categorySpend, budgetProjection } from '../../lib/budgetProjection';
 import type { Continuation, PurchaseReference } from './continuity';
 import { formatBRL as brl, type Centavos } from '../../shared/types/money';
+import { isPayrollLoanDebt } from '../remuneracao/payrollLoans';
 import { computeCashflowTimeline, firstNegativeDate, usesWeeklyCash } from '../../lib/cashflowTimeline';
 import { detectarTarifas } from '../../lib/antiTarifaEngine';
 import { withCarryOver } from '../../lib/budgetCarryOver';
-import { budgetSpentCents } from '../../utils/transactionUtils';
+import { budgetSpentCents, isIncome } from '../../utils/transactionUtils';
+import { parseTxDate, todayLocalISO } from '../../shared/lib/txDate';
+import { occurrenceRegistered, scheduledDueDate } from '../simulation/recurringDueDate';
 import { buildMonthlyDebts } from '../bills/monthlyDebt';
 import { nextPayrollPayment } from '../remuneracao/payrollReference';
 import { readPayrollPref } from '../remuneracao/payrollPayDay';
@@ -42,7 +45,10 @@ const balance = (n: number) => n < 0 ? 'faltam ' + brl(-n) : 'sobram ' + brl(n);
 const join = (...lines: (string | undefined)[]) => lines.filter(Boolean).join('\n\n');
 
 export async function answer(q: Question, sources: Sources = records(q.uid,q.signal)): Promise<string> {
-  const { topic, period, text, context, power } = q;
+  const { topic, period, text, context } = q;
+  const debtPart = q.power?.debtCommitmentsCents;
+  const power = q.power?.commitmentsIssue || (debtPart !== undefined
+    && (!Number.isSafeInteger(debtPart) || debtPart < 0 || debtPart > q.power!.pendingCommitmentsCents)) ? null : q.power;
   const { today, transactions, accounts, tasks, cards, debts, invoices, cash, assetsCents } = context;
   const month = today.slice(0,7);
   const query = fold(text);
@@ -56,8 +62,8 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
     : /\b(?:mes que vem|proximo mes)\b/.test(query) ? shiftMonth(month,1)
     : /\b(este|nesse|neste) mes\b/.test(query) ? month : /\bmes passado\b/.test(query) ? shiftMonth(month,-1) : period;
   const obligations = async () => {
-    if (!tasks || !cards || !debts || invoices === null) throw Error('coverage');
-    return buildMonthlyDebts({ today, bills: await sources.bills(), transactions, tasks, cards, debts, hiddenKeys: readHidden() });
+    if (!tasks || !cards || !debts || invoices === null || context.bills === null) throw Error('coverage');
+    return buildMonthlyDebts({ today, bills: context.bills ?? await sources.bills(), transactions, tasks, cards, debts, hiddenKeys: readHidden() });
   };
   if (q.signal.aborted || !q.uid) return unavailable;
   switch (topic) {
@@ -107,7 +113,8 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
         '. Não incluí o salário, outras entradas ou novos gastos. Confira as baixas para evitar duplicidade.');
     }
     case 'calendar': {
-      const ledger = await obligations();
+      const ledger = await obligations().catch(() => null);
+      if (!ledger) return unavailable;
       const selected = ledger.months.find(m => m.month === periodKey);
       if (!selected) return unavailable;
       const pending = selected.items.filter(i => i.status !== 'paga').sort((a,b) => a.dueDate.localeCompare(b.dueDate));
@@ -141,6 +148,21 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
     }
     case 'forecast': {
       if (!tasks || !cards || !debts || cash === null || invoices === null) return unavailable;
+      // A série atual de 90 dias não inclui as parcelas das dívidas nem vencimentos
+      // de hoje/anteriores. Não informe data precisa quando a cobertura é incompleta.
+      if (context.bills === null || (context.bills !== undefined
+        && (debts.some(d => d.active && d.remainingCents > 0 && !isPayrollLoanDebt(d))
+          || context.bills.some(b => b.status !== 'paga' && (b.kind === 'divida' || b.dueDate <= today || b.status === 'a_conferir'))))) {
+        return 'A projeção está pausada para evitar uma data de risco incompleta. Confira as parcelas e os vencimentos em Contas a pagar.';
+      }
+      const reference = parseTxDate(today);
+      const missingDatedIncome = tasks.some(task => {
+        if (task.active === false || !isIncome(task.type ?? '') || occurrenceRegistered(task, month)) return false;
+        if (task.frequency === 'anual' && (task.dueMonth ?? 1) !== reference.getMonth() + 1) return false;
+        const due = scheduledDueDate(new Date(reference.getFullYear(), reference.getMonth(), 1), task);
+        return due !== null && todayLocalISO(due) <= today;
+      });
+      if (missingDatedIncome) return 'A projeção está pausada: há receita prevista para hoje ou antes ainda sem registro. Confira o recebimento antes de estimar a data de risco.';
       const history = buildSimulationHistory(transactions,month);
       if (!history.stats) return 'Histórico insuficiente para projetar o caixa. Confira os meses encerrados.';
       const dna = gemeloData({ recurringTasks: tasks, creditCards: cards, debts, transactions, confirmedCashBasis:true,
