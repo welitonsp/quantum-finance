@@ -1,11 +1,14 @@
-import { renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
-import { onlyReserveAccounts, reserveCents, useSpendingPower } from './useSpendingPower';
+import { onlyReserveAccounts, reserveCents, useConfirmedBillPayments, useSpendingPower, type BillsRead } from './useSpendingPower';
 import type { Centavos } from '../shared/types/money';
 import { mapBill } from '../features/bills/bills';
 import { spendingPowerAnswer } from '../features/ai-chat/spendingPowerAnswer';
 import type { Account, RecurringTask, Transaction } from '../shared/types/transaction';
+import { usedTransactionIds } from '../features/statementMatch/statementSearch';
+
+vi.mock('../features/statementMatch/statementSearch', () => ({ usedTransactionIds: vi.fn() }));
 
 /** Constrói uma RecurringTask com defaults sensatos, sobrescrevíveis por caso. */
 function task(overrides: Partial<RecurringTask>): RecurringTask {
@@ -282,6 +285,59 @@ describe('H1: compromissos do mês civil, uma ocorrência por origem', () => {
     expect(result.current.availableCents).toBe(20000);
     rerender({ rows: [debt], txs: [{ ...tx, type: 'entrada' }] });
     expect(result.current.commitmentsIssue).toBeUndefined();
+  });
+
+  it('virada de mês: pagamento vinculado fora da janela não bloqueia a margem', () => {
+    const previous = { id: 'dec-payment', type: 'saida', description: 'Pagamento dezembro', date: '2026-12-30',
+      category: 'Outros', value_cents: 80000 as Centavos } as Transaction;
+    const january = { ...input, currentYYYYMM: '2027-01' };
+    const row = bill({ month: '2027-01', due_date: '2027-01-02' });
+    const { result, rerender } = renderHook(({ links }: { links: Set<string> }) => useSpendingPower({
+      ...january, billsRead: { status: 'ready', today: '2027-01-01', bills: [row], transactions: [previous],
+        paymentLinks: { status: 'ready', used: links } },
+    }), { initialProps: { links: new Set<string>([previous.id]) } });
+    expect(result.current.commitmentsIssue).toBeUndefined();
+    expect(result.current.availableCents).toBe(20000);
+    rerender({ links: new Set<string>() });
+    expect(result.current.commitmentsIssue).toBe('review');
+  });
+
+  it('consulta somente candidatos, pausa até confirmar e ignora resposta da sessão anterior', async () => {
+    const previous = { id: 'dec-payment', type: 'saida', description: 'Pagamento dezembro', date: '2026-12-30',
+      category: 'Outros', value_cents: 80000 as Centavos } as Transaction;
+    const row = bill({ month: '2027-01', due_date: '2027-01-02' });
+    const data: BillsRead = { status: 'ready', today: '2027-01-01', bills: [row], transactions: [
+      previous, { ...previous, id: 'different-amount', value_cents: 99 as Centavos },
+      { ...previous, id: 'income', type: 'entrada' },
+    ] };
+    function deferred() {
+      let resolve!: (value: Set<string>) => void;
+      const promise = new Promise<Set<string>>(done => { resolve = done; });
+      return { promise, resolve };
+    }
+    const old = deferred();
+    const next = deferred();
+    const mock = vi.mocked(usedTransactionIds).mockReset().mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
+    const { result, rerender } = renderHook(({ uid, read }: { uid: string; read: BillsRead }) => {
+      const checked = useConfirmedBillPayments(uid, read);
+      return useSpendingPower({ ...input, currentYYYYMM: '2027-01', billsRead: checked });
+    }, { initialProps: { uid: 'first', read: data } });
+    expect(result.current.commitmentsIssue).toBe('loading');
+    expect(mock).toHaveBeenCalledWith([previous.id]);
+    rerender({ uid: 'second', read: data });
+    await act(async () => { old.resolve(new Set([previous.id])); });
+    expect(result.current.commitmentsIssue).toBe('loading');
+    await act(async () => { next.resolve(new Set([previous.id])); });
+    expect(result.current.commitmentsIssue).toBeUndefined();
+    expect(result.current.availableCents).toBe(20000);
+    mock.mockRejectedValueOnce(new Error('consulta falhou'));
+    rerender({ uid: 'second', read: { ...data } });
+    expect(result.current.commitmentsIssue).toBe('loading');
+    await waitFor(() => expect(result.current.commitmentsIssue).toBe('unavailable'));
+    mock.mockClear();
+    rerender({ uid: 'second', read: { ...data, transactions: [] } });
+    expect(result.current.commitmentsIssue).toBeUndefined();
+    expect(mock).not.toHaveBeenCalled();
   });
 
   it.each(['loading','unavailable'] as const)('suspende quando a leitura está %s', status => {

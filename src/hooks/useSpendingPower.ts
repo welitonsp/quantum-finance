@@ -1,10 +1,11 @@
 import { occurrenceRegistered, scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { parseTxDate } from '../shared/lib/txDate';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
 import type { Account, RecurringTask, Transaction } from '../shared/types/transaction';
 import type { Bill } from '../features/bills/bills';
+import { usedTransactionIds } from '../features/statementMatch/statementSearch';
 import { isIncome, isExpense, isCardPixBridge, isInvestmentMovement } from '../utils/transactionUtils';
 
 /** Reserva: guardada para outro fim, não entra no dinheiro do dia a dia. */
@@ -29,6 +30,65 @@ export interface BillsRead {
   bills: readonly Bill[];
   today: string;
   transactions?: readonly Transaction[];
+  paymentLinks?: PaymentLinks;
+}
+
+type PaymentLinks = { status: 'loading' | 'unavailable' }
+  | { status: 'ready'; used: ReadonlySet<string> };
+
+const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+function candidateIds(read: BillsRead, open: readonly Bill[]): string[] {
+  if (!read.transactions || open.length === 0) return [];
+  const linked = new Set(read.bills
+    .filter(b => b.status === 'paga' && b.paidOn && b.paidOn <= read.today && b.transactionId)
+    .map(b => b.transactionId!));
+  const openAmounts = new Set(open.map(b => b.amountCents as number));
+  const byAmount = new Map<number, Transaction[]>();
+  for (const tx of read.transactions) {
+    if (linked.has(tx.id) || tx.isDeleted || tx.deletedAt || tx.cardId || tx.paidInvoiceMonth !== undefined
+      || !isExpense(tx.type) || isCardPixBridge(tx) || isInvestmentMovement(tx)
+      || !tx.date || tx.date.slice(0, 10) > read.today || !Number.isSafeInteger(tx.value_cents)) continue;
+    const amount = Math.abs(tx.value_cents!);
+    if (!openAmounts.has(amount)) continue;
+    const matches = byAmount.get(amount) ?? [];
+    matches.push(tx); byAmount.set(amount, matches);
+  }
+  const day = (iso: string) => Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 86_400_000;
+  const ids = new Set<string>();
+  for (const b of open) {
+    for (const tx of byAmount.get(b.amountCents) ?? []) {
+      if (b.accountId && tx.accountId && b.accountId !== tx.accountId) continue;
+      const distance = day(tx.date) - day(b.dueDate);
+      if (distance < -20 || distance > 10 || !Number.isFinite(distance)) continue;
+      const name = normalize(b.description);
+      if (Math.abs(distance) <= 3 || (name.length >= 5 && normalize(tx.description).includes(name))) ids.add(tx.id);
+    }
+  }
+  return [...ids];
+}
+
+/** Só verifica os possíveis pagamentos: my_bills não inclui todos os vínculos históricos. */
+export function useConfirmedBillPayments(uid: string, read: BillsRead): BillsRead {
+  const ids = useMemo(() => read.status === 'ready' ? candidateIds(read, read.bills.filter(b =>
+    b.kind !== 'cartao' && b.status !== 'paga' && b.status !== 'a_conferir'
+    && b.dueDate.slice(0, 7) <= read.today.slice(0, 7))) : [], [read]);
+  const [checked, setChecked] = useState<{ uid: string; read: BillsRead; links: PaymentLinks } | null>(null);
+  useEffect(() => {
+    if (!uid || ids.length === 0) return;
+    let active = true;
+    void usedTransactionIds(ids).then(
+      used => { if (active) setChecked({ uid, read, links: { status: 'ready', used } }); },
+      () => { if (active) setChecked({ uid, read, links: { status: 'unavailable' } }); },
+    );
+    return () => { active = false; };
+  }, [uid, read, ids]);
+  return useMemo(() => {
+    if (ids.length === 0) return read;
+    const paymentLinks = checked?.uid === uid && checked.read === read
+      ? checked.links : { status: 'loading' } as const;
+    return { ...read, paymentLinks };
+  }, [checked, uid, read, ids]);
 }
 
 type Commitment = { id: string; label: string; amountCents: Centavos };
@@ -112,7 +172,6 @@ function confirmedCommitments(
 
   // Um cadastro de conta não pode ser abatido outra vez como dívida se sua
   // identidade for duvidosa. Igualdade só sinaliza conferência, nunca concilia.
-  const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   const fixed = open.filter(b => b.kind === 'conta');
   if (open.some(b => b.kind === 'divida' && fixed.some(f =>
     f.amountCents === b.amountCents && (f.dueDate === b.dueDate || normalize(f.description) === normalize(b.description)),
@@ -121,30 +180,11 @@ function confirmedCommitments(
   // Um pagamento anterior ao vencimento pode já estar no extrato sem baixa
   // da ocorrência. Uma referência explícita em outra conta elimina o candidato;
   // coincidência de valor/data/nome nunca autoriza conciliar ou descontar duas vezes.
-  if (read.transactions && open.length > 0) {
-    const linked = new Set(read.bills
-      .filter(b => b.status === 'paga' && b.paidOn && b.paidOn <= read.today && b.transactionId)
-      .map(b => b.transactionId!));
-    const openAmounts = new Set(open.map(b => b.amountCents as number));
-    const byAmount = new Map<number, Transaction[]>();
-    for (const tx of read.transactions) {
-      if (linked.has(tx.id) || tx.isDeleted || tx.deletedAt || tx.cardId || tx.paidInvoiceMonth !== undefined
-        || !isExpense(tx.type) || isCardPixBridge(tx) || isInvestmentMovement(tx)
-        || !tx.date || tx.date.slice(0, 10) > read.today || !Number.isSafeInteger(tx.value_cents)) continue;
-      const amount = Math.abs(tx.value_cents!);
-      if (!openAmounts.has(amount)) continue;
-      const matches = byAmount.get(amount) ?? [];
-      matches.push(tx); byAmount.set(amount, matches);
-    }
-    const day = (iso: string) => Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 86_400_000;
-    if (open.some(b => (byAmount.get(b.amountCents) ?? []).some(tx => {
-      if (b.accountId && tx.accountId && b.accountId !== tx.accountId) return false;
-      const distance = day(tx.date) - day(b.dueDate);
-      if (distance < -20 || distance > 10 || !Number.isFinite(distance)) return false;
-      const name = normalize(b.description);
-      const description = normalize(tx.description);
-      return Math.abs(distance) <= 3 || (name.length >= 5 && description.includes(name));
-    }))) return fail('review');
+  const possible = candidateIds(read, open);
+  if (possible.length > 0) {
+    if (read.paymentLinks && read.paymentLinks.status !== 'ready') return fail(read.paymentLinks.status);
+    const used = read.paymentLinks?.status === 'ready' ? read.paymentLinks.used : undefined;
+    if (possible.some(id => !used?.has(id))) return fail('review');
   }
 
   // my_bills não inclui fixos que ainda serão lançados no cartão.
