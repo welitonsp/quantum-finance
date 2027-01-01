@@ -147,8 +147,10 @@ export function useSpendingPower({
   subtractCardInvoice = false,
   reservedCents = 0 as Centavos,
   billsRead,
-}: Props): SpendingPower {
+}: Props, shared?: SpendingPower): SpendingPower {
   return useMemo(() => {
+    // O App é a fonte de verdade quando já calculou a margem.
+    if (shared) return shared;
     const saldoCents = (toCentavos(saldo) - reservedCents) as Centavos;
 
     // Soma apenas saídas fixas mensais que ainda não foram registradas este mês.
@@ -193,5 +195,5 @@ export function useSpendingPower({
       cardInvoiceCents: invoiceCents,
       zone,
     };
-  }, [saldo, recurringTasks, cardInvoiceCents, currentYYYYMM, subtractCardInvoice, reservedCents, billsRead]);
+  }, [saldo, recurringTasks, cardInvoiceCents, currentYYYYMM, subtractCardInvoice, reservedCents, billsRead, shared]);
 }
