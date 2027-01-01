@@ -1,4 +1,5 @@
 import type { Bill } from '../bills/bills';
+import type { CommitmentsIssue } from '../../hooks/useSpendingPower';
 import type { Debt } from '../../hooks/useDebts';
 import type { Account, CreditCardWithMetrics, RecurringTask, Transaction } from '../../shared/types/transaction';
 import { formatBRL, type Centavos } from '../../shared/types/money';
@@ -15,6 +16,8 @@ export interface DecisionContext {
   debts: Debt[] | null;
   /** Leitura compartilhada do painel; null = sem confirmação. Omitida apenas em chamadores legados. */
   bills?: readonly Bill[] | null;
+  /** Motivo da pausa no Hoje, mesmo quando a margem numérica não é enviada ao chat. */
+  commitmentsIssue?: CommitmentsIssue | undefined;
   assetsCents: Centavos | null;
   invoices: Centavos | null;
   /** Faturas a pagar mais as parcelas das próximas (passivo do patrimônio). */

@@ -293,13 +293,14 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
       cards: confirmed ? creditCards : null, invoices: confirmed ? totalFaturaCents : null, cardOwed: confirmed ? cardOwedCents : null,
       debts: debtsReady && !debtsLoading && !debtsError ? debts : null,
       bills: billsRead.status === 'ready' ? billsRead.bills : null,
+      commitmentsIssue: spendingPower.commitmentsIssue,
       assetsCents: assetsStatus === 'ready' ? assetsCents : null,
       cash: spendingCashBasis && !accountsLoadFailed ? simulationStartingBalanceCents : null,
     };
   }, [scenario, isAIChatOpen, isPrivacyMode, aiConsentGranted, aiConsentLoading, historyCoverage, creditCardsReady,
     creditCardsLoading, creditCards, allTransactions, invoiceReferenceDate, loadingAccounts, accountsLoadFailed,
     cashPositionReady, accounts, recurringReady, recurringLoading, recurringError, recurringTasks, totalFaturaCents, cardOwedCents,
-    debtsReady, debtsLoading, debtsError, debts, billsRead, assetsStatus, assetsCents, spendingCashBasis, simulationStartingBalanceCents]);
+    debtsReady, debtsLoading, debtsError, debts, billsRead, spendingPower.commitmentsIssue, assetsStatus, assetsCents, spendingCashBasis, simulationStartingBalanceCents]);
 
   // Submódulo de Configurações a abrir (Governança leva direto a Categorias).
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId | undefined>(undefined);

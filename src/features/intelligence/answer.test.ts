@@ -172,3 +172,21 @@ it('pausa data de risco quando a receita de hoje ainda não entrou no caixa', as
   expect(await ask('Vai faltar dinheiro?', {...data,tasks:[{...income,lastExecutedMonth:'2026-12'}]})).toContain('Timeline');
   expect(await ask('Vai faltar dinheiro?', {...data,tasks:[{...income,dueDay:16}]})).toContain('Timeline');
 });
+
+it.each(['review', 'loading', 'unavailable'] as const)(
+  'QA-01: pausa a previsão quando a conferência de compromissos está %s', async (commitmentsIssue) => {
+    const transactions = Array.from({length:12}, (_,i) =>
+      tx(new Date(Date.UTC(2026,11,9 - 7*i)).toISOString().slice(0,10),70,'Mercado'));
+    transactions.push({ ...tx(today,200,'Internet fictícia'), id:'possible-payment' });
+    const pending = mapBill({ kind:'conta',ref_id:'fixed',month:'2026-12',description:'Internet fictícia',
+      amount_cents:20000,due_date:'2026-12-17',status:'a_vencer' });
+    const data = {transactions, cards:[], bills:[pending], cash:cents(40), invoices:cents(0),
+      tasks:[{id:'fixed',description:'Internet fictícia',type:'saida' as const,category:'Moradia',active:true,dueDay:17,value:200}]};
+    // App omite a margem numérica, mas mantém a causa de indisponibilidade.
+    const result = await ask('Vai faltar dinheiro?', { ...data, commitmentsIssue }, {}, { power:null });
+    expect(result).toContain('projeção está pausada');
+    expect(result).not.toMatch(/Timeline estima caixa negativo em|Timeline não sinaliza caixa negativo/);
+    expect(await ask('Vai faltar dinheiro?', data, {}, { power:null })).toContain('16/12/2026');
+    expect(await ask('Meu patrimônio líquido', { ...data, commitmentsIssue })).toContain('Patrimônio líquido');
+  },
+);
