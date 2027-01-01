@@ -1,0 +1,6 @@
+{
+  "date": "2027-01-01",
+  "by": ["ChatGPT"],
+  "title": "Hoje: antecipa falta de caixa",
+  "changes": ["Com as fontes confirmadas, o painel avisa a primeira data de falta de caixa, inclusive se o mês terminar positivo. Se a projeção não inclui os compromissos, não apresenta uma data como precisa."]
+}

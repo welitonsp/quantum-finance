@@ -16,6 +16,7 @@ type SourceStatus = 'loading' | 'unavailable' | 'ready';
 interface Props {
   budgetAlerts: DashboardBudgetAlert[];
   todayISO?: string;
+  cashRisk?: { date: string; closesPositive: boolean };
   budgetCoverageNotice?: string | null;
   recurringTasks: RecurringTask[];
   recurringStatus: SourceStatus;
@@ -34,7 +35,7 @@ interface Props {
 
 interface ActionItem {
   id: string;
-  tipo: 'fatura' | 'recorrente' | 'orcamento';
+  tipo: 'fatura' | 'recorrente' | 'orcamento' | 'projecao';
   titulo: string;
   /** Texto curto da linha; o título completo segue como nome acessível. */
   nome?: string;
@@ -58,7 +59,7 @@ function diasParaRecorrente(task: RecurringTask, today: Date): number | null {
 const FIRST_ALERTS = 3;
 
 export default function CentroComandoWidget({
-  budgetAlerts, todayISO = todayLocalISO(), budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false, otherWarning = null,
+  budgetAlerts, todayISO = todayLocalISO(), cashRisk, budgetCoverageNotice, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment, loading = false, otherWarning = null,
 }: Props) {
   const { setCurrentPage } = useNavigation();
   const [showAll, setShowAll] = useState(false);
@@ -77,6 +78,18 @@ export default function CentroComandoWidget({
 
   const actionItems = useMemo<ActionItem[]>(() => {
     const items: ActionItem[] = [];
+    if (cashRisk) {
+      const date = cashRisk.date.split('-').reverse().join('/');
+      items.push({
+        id: `cash-risk-${cashRisk.date}`, tipo: 'projecao',
+        titulo: cashRisk.date === todayISO ? 'Caixa de hoje negativo' : `Risco de falta de caixa em ${date}`,
+        descricao: cashRisk.closesPositive
+          ? 'Mesmo com fechamento estimado positivo. Confira a projeção.'
+          : 'Confira a projeção e os compromissos antes de gastar.',
+        urgencia: 'critica', navTarget: 'hoje-projecoes',
+        daysUntil: Math.max(0, Math.round((Date.parse(cashRisk.date) - Date.parse(todayISO)) / 86_400_000)),
+      });
+    }
 
     // 1. Orçamentos — críticos (>100%, urgência crítica) e em atenção (≥80%, urgência média)
     for (const alert of budgetAlerts.filter(a => a.month === todayISO.slice(0, 7))) {
@@ -152,11 +165,12 @@ export default function CentroComandoWidget({
     // Vencimentos de hoje antes de alertas de orçamento; depois urgência, data e ID.
     const order = { critica: 0, alta: 1, media: 2 };
     return items.sort((a, b) =>
-      Number(b.tipo === 'recorrente' && b.daysUntil === 0) - Number(a.tipo === 'recorrente' && a.daysUntil === 0)
+      Number(b.tipo === 'projecao') - Number(a.tipo === 'projecao')
+      || Number(b.tipo === 'recorrente' && b.daysUntil === 0) - Number(a.tipo === 'recorrente' && a.daysUntil === 0)
       || order[a.urgencia] - order[b.urgencia]
       || (a.daysUntil ?? 999) - (b.daysUntil ?? 999)
       || a.id.localeCompare(b.id));
-  }, [budgetAlerts, todayISO, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment]);
+  }, [budgetAlerts, todayISO, cashRisk, recurringTasks, recurringStatus, cards, cardsStatus, invoiceHistoryReady, cardsWithUnconfirmedPayment]);
 
   if (loading) {
     return (
@@ -220,6 +234,7 @@ export default function CentroComandoWidget({
     fatura:     CreditCard,
     recorrente: Repeat,
     orcamento:  AlertTriangle,
+    projecao:   AlertTriangle,
   } as const;
 
   return (
@@ -236,8 +251,8 @@ export default function CentroComandoWidget({
         </p>
       </div>
 
-      {coverageNotice && (
-        <p role="status" className="px-5 pt-3 text-xs text-quantum-fgMuted">{coverageNotice}</p>
+      {(coverageNotice || otherWarning) && (
+        <p role="status" className="px-5 pt-3 text-xs text-quantum-fgMuted">{[coverageNotice, otherWarning].filter(Boolean).join(' ')}</p>
       )}
 
       {/* Lista de ações: uma linha por aviso, sem um quadro dentro do outro. */}

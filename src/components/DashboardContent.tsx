@@ -18,8 +18,9 @@ import { useBudgets } from '../hooks/useBudgets';
 import { pendingRecurringIncomeCents } from '../lib/recurringIncome';
 import type { Transaction, ModuleBalances, CategoryDataPoint, Account, RecurringTask } from '../shared/types/transaction';
 import { fromCentavos, toCentavos, type Centavos } from '../shared/types/money';
-import { computeCashflowTimeline } from '../lib/cashflowTimeline';
+import { computeCashflowTimeline, firstNegativeDate } from '../lib/cashflowTimeline';
 import { registeredBillPayments } from '../features/recurring/detectedBills';
+import { occurrenceRegistered, scheduledDueDate } from '../features/simulation/recurringDueDate';
 import { getTransactionAbsCentavos, isExpense, isIncome, isInvestmentMovement } from '../utils/transactionUtils';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import type { CreditCardWithMetrics } from '../shared/types/transaction';
@@ -374,6 +375,41 @@ export default function DashboardContent({
   // o painel de Alertas não pode dizer "tudo sob controle" ao lado dele.
   const heroScoreShown = hasFinancialData && heroDiagnosisReady;
   const spendingPowerShown = hasFinancialData && spendingPowerNotice === null;
+  // P14: a série existente começa amanhã e ainda não representa parcelas de
+  // dívida. Não atribua uma data de risco falsa a uma série sem todas as saídas.
+  const lastDayISO = `${todayYYYYMM}-${String(daysInMonth).padStart(2, '0')}`;
+  const missingDatedCommitment = billsState?.bills.some(b =>
+    b.status !== 'paga' && b.dueDate <= lastDayISO
+    && (b.kind === 'divida' || b.dueDate <= todayISO || b.status === 'a_conferir'));
+  // Receita vencida ainda não registrada também fica fora da série (inicia amanhã).
+  const missingDatedIncome = recurringTasks.some(task => {
+    if (task.active === false || !isIncome(task.type ?? '') || occurrenceRegistered(task, todayYYYYMM)) return false;
+    if (task.frequency === 'anual' && (task.dueMonth ?? 1) !== today.getMonth() + 1) return false;
+    const due = scheduledDueDate(new Date(today.getFullYear(), today.getMonth(), 1), task);
+    return due !== null && todayLocalISO(due) <= todayISO;
+  });
+  const riskSeriesReady = !!billsState && !billsState.failed && !billsState.loading
+    && debtSources?.status === 'ready' && spendingPowerNotice === null
+    && saldoIsCash && cashForecastBalanceReady && cashForecastNotice === null
+    && creditCardScheduleStatus === 'ready' && cardsWithUnconfirmedPayment.size === 0
+    && !missingDatedCommitment && !missingDatedIncome;
+  const closingCents = riskSeriesReady
+    ? (todayISO === lastDayISO ? toCentavos(saldo) : cashTimeline.find(p => p.date === lastDayISO)?.balanceCents ?? null)
+    : null;
+  const riskDate = billsState && saldoIsCash && cashForecastBalanceReady && Number.isFinite(saldo) && saldo < 0
+    ? todayISO
+    : riskSeriesReady && closingCents !== null
+      ? firstNegativeDate(cashTimeline.filter(p => p.date <= lastDayISO))
+      : null;
+  const cashRisk = riskDate ? { date: riskDate, closesPositive: closingCents !== null && closingCents > 0 } : undefined;
+  const riskCoverageWarning = billsState && hasFinancialData
+    ? missingDatedCommitment && missingDatedIncome
+      ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção e receita recorrente vencida sem registro.'
+      : missingDatedCommitment
+        ? 'Data de risco pausada: há compromissos ainda não incorporados à projeção.'
+        : missingDatedIncome
+          ? 'Data de risco pausada: há receita recorrente vencida sem registro.' : null
+    : null;
   const billWarning = billsState
     ? billsState.failed || billsState.loading
       ? 'A situação atual das contas precisa ser confirmada.'
@@ -383,7 +419,7 @@ export default function DashboardContent({
           ? 'Há vencimentos sem pagamento confirmado. Confira Contas a pagar.'
           : null
     : null;
-  const foldWarning: string | null = billWarning
+  const primaryWarning: string | null = billWarning
     ?? (billsState && hasFinancialData && spendingPowerNotice ? spendingPowerNotice : null)
     ?? (spendingPowerShown && spendingPower.availableCents === 0
       ? 'Os compromissos considerados consomem todo o saldo. Veja "Posso gastar hoje?".'
@@ -396,6 +432,7 @@ export default function DashboardContent({
           : !viewingOtherMonth && heroScoreShown && (status === 'ATENÇÃO' || status === 'CRÍTICO')
             ? 'A saúde financeira do mês pede atenção.'
             : null);
+  const foldWarning = [primaryWarning, riskCoverageWarning].filter(Boolean).join(' ') || null;
 
   const badgeColor = ({
     emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
@@ -554,6 +591,7 @@ export default function DashboardContent({
         <CentroComandoWidget
           budgetAlerts={budgetAlerts}
           todayISO={todayISO}
+          {...(cashRisk ? { cashRisk } : {})}
           budgetCoverageNotice={budgetCoverageNotice}
           recurringTasks={recurringTasks}
           recurringStatus={recurringStatus}
@@ -723,17 +761,17 @@ export default function DashboardContent({
           transactions={allTransactions}
           historyCoverage={historyCoverage}
           briefingAllowed={briefingAllowed}
-          forecastNotice={briefingNeedsCommitments && cashForecastBalanceReady
+          forecastNotice={riskCoverageWarning ?? (briefingNeedsCommitments && cashForecastBalanceReady
             ? (spendingCommitmentsStatus === 'loading'
               ? 'Projeção do Briefing IA pausada enquanto faturas e recorrências carregam.'
               : briefingHasUnconfirmedInvoice
                 ? 'Projeção do Briefing IA pausada. Confira a data de pagamento da fatura.'
                 : 'Projeção do Briefing IA pausada. Faturas ou recorrências não confirmadas.')
-            : null}
+            : null)}
           briefing={{
             uid: user?.uid ?? '', kpis, categoryData: dashCategoryData, timeRange, dataLoading: dashLoading, budgets: budgetInsights,
           }}
-          forecast={briefingForecastAvailable ? forecast : null}
+          forecast={briefingForecastAvailable && !riskCoverageWarning ? forecast : null}
         />
       )}
 
@@ -748,7 +786,7 @@ export default function DashboardContent({
           history={txSet}
           balance={saldo}
           forecastInput={{ timeline: cashTimeline, events: forecastEvents, isRegisteredBill }}
-          cashForecastNotice={cashForecastNotice}
+          cashForecastNotice={riskCoverageWarning ?? cashForecastNotice}
           weeklyCashflow={{ weeks: cashflowWeeks, futureEvents, historyNotice: weeklyHistoryNotice, recurringNotice: weeklyRecurringNotice }}
           budgetSummary={{ notice: budgetCoverageNotice, loading: budgetsLoading, count: monthBudgetCount, alertCount: monthBudgetAlertCount }}
           pendingIncomeCents={pendingIncomeCents}
