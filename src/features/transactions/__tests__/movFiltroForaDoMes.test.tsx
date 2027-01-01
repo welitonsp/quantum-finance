@@ -61,8 +61,8 @@ const shownIds = () => all.map(t => t.id).filter(id => screen.queryByText(`Lanç
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  // Os lançamentos são de 2026: "agosto" na busca precisa significar agosto de 2026.
-  vi.setSystemTime(new Date(2026, 11, 15, 12));
+  // A busca por mês sem ano usa o ano civil de hoje; os fixtures são de 2026.
+  vi.setSystemTime(new Date(2026, 11, 16, 12));
 });
 afterEach(() => {
   vi.useRealTimers();
