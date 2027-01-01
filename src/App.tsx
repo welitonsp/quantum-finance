@@ -244,8 +244,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   const billsRead = useMemo<BillsRead>(() => ({
     status: billsState.failed || debtSources.status === 'unavailable' ? 'unavailable'
       : billsState.loading || debtSources.status === 'loading' ? 'loading' : 'ready',
-    bills: billsState.bills, today: invoiceReferenceDate,
-  }), [billsState.failed, billsState.loading, billsState.bills, debtSources.status, invoiceReferenceDate]);
+    bills: billsState.bills, today: invoiceReferenceDate, transactions: spendingTxs,
+  }), [billsState.failed, billsState.loading, billsState.bills, debtSources.status, invoiceReferenceDate, spendingTxs]);
   const spendingBasisConfirmed = (accounts.length > 0 || spendingTxs.length > 0)
     && historyCoverage === 'complete'
     && simulationStartingBalanceCents !== null

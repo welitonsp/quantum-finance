@@ -5,7 +5,7 @@ import { onlyReserveAccounts, reserveCents, useSpendingPower } from './useSpendi
 import type { Centavos } from '../shared/types/money';
 import { mapBill } from '../features/bills/bills';
 import { spendingPowerAnswer } from '../features/ai-chat/spendingPowerAnswer';
-import type { Account, RecurringTask } from '../shared/types/transaction';
+import type { Account, RecurringTask, Transaction } from '../shared/types/transaction';
 
 /** Constrói uma RecurringTask com defaults sensatos, sobrescrevíveis por caso. */
 function task(overrides: Partial<RecurringTask>): RecurringTask {
@@ -265,6 +265,23 @@ describe('H1: compromissos do mês civil, uma ocorrência por origem', () => {
     expect(result.current.availableCents).toBe(70000);
     expect(result.current.pendingCommitmentsCents).toBe(30000);
     expect(result.current.debtCommitmentsCents).toBe(0);
+  });
+
+  it('pagamento possivelmente feito no extrato antes do vencimento exige conferência, não novo desconto', () => {
+    const debt = bill({ due_date: '2026-12-28' });
+    const tx = { id: 'bank-payment', type: 'saida', description: 'PIX Parcela fictícia', date: '2026-12-25',
+      category: 'Outros', value_cents: 80000 as Centavos } as Transaction;
+    const { result, rerender } = renderHook(({ rows, txs }: { rows: ReturnType<typeof bill>[]; txs: Transaction[] }) => useSpendingPower({
+      ...input, billsRead: { ...read(rows), transactions: txs },
+    }), { initialProps: { rows: [debt], txs: [tx] } });
+    expect(result.current.commitmentsIssue).toBe('review');
+    // O mesmo pagamento já vinculado explicitamente a outra conta não é candidato.
+    rerender({ rows: [debt, bill({ kind: 'conta', ref_id: 'other', description: 'Outra conta', due_date: '2026-12-25',
+      status: 'paga', paid_on: '2026-12-25', transaction_id: tx.id })], txs: [tx] });
+    expect(result.current.commitmentsIssue).toBeUndefined();
+    expect(result.current.availableCents).toBe(20000);
+    rerender({ rows: [debt], txs: [{ ...tx, type: 'entrada' }] });
+    expect(result.current.commitmentsIssue).toBeUndefined();
   });
 
   it.each(['loading','unavailable'] as const)('suspende quando a leitura está %s', status => {

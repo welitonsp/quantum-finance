@@ -1,0 +1,6 @@
+{
+  "date": "2027-01-01",
+  "by": ["ChatGPT"],
+  "title": "Hoje: proteção contra pagamento ainda não conciliado",
+  "changes": ["Quando o extrato já contém um possível pagamento de conta ou parcela sem baixa, o painel e a conversa pedem conferência em vez de descontar novamente ou presumir que a conta foi paga."]
+}

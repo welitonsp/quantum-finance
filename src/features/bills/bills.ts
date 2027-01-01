@@ -16,6 +16,8 @@ export interface Bill {
   dueDate: string;
   status: BillStatus;
   paidOn: string | null;
+  /** Referência explícita do pagamento, somente para conferência local. */
+  transactionId?: string;
   /** Conta que o app lança sozinho no vencimento (débito automático). */
   autoPost: boolean;
   frequency: 'unica' | 'mensal' | 'anual';
@@ -59,6 +61,7 @@ export function mapBill(raw: unknown): Bill {
     dueDate: r['due_date'],
     status: r['status'] as BillStatus,
     paidOn: text(r['paid_on']),
+    ...(typeof r['transaction_id'] === 'string' && r['transaction_id'] ? { transactionId: r['transaction_id'] } : {}),
     autoPost: r['auto_post'] === true,
     frequency: frequency === 'unica' || frequency === 'anual' ? frequency : 'mensal',
     accountId: text(r['account_id']),

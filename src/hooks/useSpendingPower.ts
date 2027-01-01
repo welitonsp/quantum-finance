@@ -3,9 +3,9 @@ import { parseTxDate } from '../shared/lib/txDate';
 import { useMemo } from 'react';
 import { toCentavos } from '../shared/types/money';
 import type { Centavos } from '../shared/types/money';
-import type { Account, RecurringTask } from '../shared/types/transaction';
+import type { Account, RecurringTask, Transaction } from '../shared/types/transaction';
 import type { Bill } from '../features/bills/bills';
-import { isIncome } from '../utils/transactionUtils';
+import { isIncome, isExpense, isCardPixBridge, isInvestmentMovement } from '../utils/transactionUtils';
 
 /** Reserva: guardada para outro fim, não entra no dinheiro do dia a dia. */
 const RESERVE_TYPES = new Set<Account['type']>(['poupanca', 'investimento']);
@@ -28,6 +28,7 @@ export interface BillsRead {
   status: 'ready' | 'loading' | 'unavailable';
   bills: readonly Bill[];
   today: string;
+  transactions?: readonly Transaction[];
 }
 
 type Commitment = { id: string; label: string; amountCents: Centavos };
@@ -116,6 +117,35 @@ function confirmedCommitments(
   if (open.some(b => b.kind === 'divida' && fixed.some(f =>
     f.amountCents === b.amountCents && (f.dueDate === b.dueDate || normalize(f.description) === normalize(b.description)),
   ))) return fail('review');
+
+  // Um pagamento anterior ao vencimento pode já estar no extrato sem baixa
+  // da ocorrência. Uma referência explícita em outra conta elimina o candidato;
+  // coincidência de valor/data/nome nunca autoriza conciliar ou descontar duas vezes.
+  if (read.transactions && open.length > 0) {
+    const linked = new Set(read.bills
+      .filter(b => b.status === 'paga' && b.paidOn && b.paidOn <= read.today && b.transactionId)
+      .map(b => b.transactionId!));
+    const openAmounts = new Set(open.map(b => b.amountCents as number));
+    const byAmount = new Map<number, Transaction[]>();
+    for (const tx of read.transactions) {
+      if (linked.has(tx.id) || tx.isDeleted || tx.deletedAt || tx.cardId || tx.paidInvoiceMonth !== undefined
+        || !isExpense(tx.type) || isCardPixBridge(tx) || isInvestmentMovement(tx)
+        || !tx.date || tx.date.slice(0, 10) > read.today || !Number.isSafeInteger(tx.value_cents)) continue;
+      const amount = Math.abs(tx.value_cents!);
+      if (!openAmounts.has(amount)) continue;
+      const matches = byAmount.get(amount) ?? [];
+      matches.push(tx); byAmount.set(amount, matches);
+    }
+    const day = (iso: string) => Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / 86_400_000;
+    if (open.some(b => (byAmount.get(b.amountCents) ?? []).some(tx => {
+      if (b.accountId && tx.accountId && b.accountId !== tx.accountId) return false;
+      const distance = day(tx.date) - day(b.dueDate);
+      if (distance < -20 || distance > 10 || !Number.isFinite(distance)) return false;
+      const name = normalize(b.description);
+      const description = normalize(tx.description);
+      return Math.abs(distance) <= 3 || (name.length >= 5 && description.includes(name));
+    }))) return fail('review');
+  }
 
   // my_bills não inclui fixos que ainda serão lançados no cartão.
   const onCard = new Set(tasks.filter(t => t.cardId).map(t => t.id));
