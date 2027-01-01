@@ -334,13 +334,14 @@ export default function DashboardContent({
     ...(localBillsRead ? { billsRead: localBillsRead } : {}),
   });
   const spendingPower = sharedSpendingPower ?? localSpendingPower;
-  const spendingPowerNotice = spendingPower.commitmentsIssue === 'review'
+  // Preserve o aviso da fonte primária indisponível antes das ocorrências de contas.
+  const spendingPowerNotice = baseSpendingPowerNotice ?? (spendingPower.commitmentsIssue === 'review'
     ? 'Confira as contas e parcelas sem pagamento confirmado em Contas a pagar antes de calcular a margem.'
     : spendingPower.commitmentsIssue === 'unavailable'
       ? 'Não foi possível conferir as contas e parcelas. A estimativa está pausada.'
       : spendingPower.commitmentsIssue === 'loading'
         ? 'Carregando contas e parcelas para confirmar a estimativa…'
-        : baseSpendingPowerNotice;
+        : null);
 
   const { metrics, loadingMetrics } = useFinancialMetrics(
     user?.uid ?? '',

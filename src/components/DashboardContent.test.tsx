@@ -438,6 +438,10 @@ describe('DashboardContent budget alerts', () => {
       rerender(dashboardElement(transactions, { debtSources, saldoIsCash: true, billsState: { ...billsState, failed: true } }));
       expect(spending().getByRole('status')).toHaveTextContent('Não foi possível conferir as contas');
       expect(screen.queryByText('Conta atrasada:')).not.toBeInTheDocument();
+      rerender(dashboardElement(transactions, { debtSources, saldoIsCash: true, spendingCommitmentsStatus: 'unavailable',
+        billsState: { ...billsState, failed: true } }));
+      expect(spending().getByRole('status')).toHaveTextContent('Não foi possível conferir faturas ou despesas fixas');
+      expect(spending().queryByText(/^R\$\s200,00$/)).not.toBeInTheDocument();
     } finally { vi.useRealTimers(); }
   });
 
