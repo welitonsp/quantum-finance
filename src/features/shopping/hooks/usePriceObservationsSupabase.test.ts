@@ -79,37 +79,43 @@ describe('usePriceObservationsSupabase', () => {
     expect(calls.find((c) => c.op === 'limit')?.args).toEqual([500]);
   });
 
-  it('registra pela RPC com nome normalizado e loja aparada', async () => {
+  const price = (over = {}) => ({
+    productName: 'arroz', store: 'Mercado', unitPriceCents: 100 as Centavos,
+    quantity: '1', unit: 'un' as const, observedAt: '2026-11-21', ...over,
+  });
+
+  it('grava o lote numa chamada, com nome normalizado, e responde na ordem recebida', async () => {
+    rpcResult = { data: ['gravado', 'limite'], error: null };
     const { result } = await renderReady();
-    let id = '';
+    let statuses: unknown;
     await act(async () => {
-      id = await result.current.addObservation({
-        productName: '  Arroz  5KG ', store: ' Atacadão ', unitPriceCents: 2590 as Centavos,
-        quantity: '2', unit: 'un', observedAt: '2026-11-21',
-      });
+      statuses = await result.current.recordObservations([
+        { id: 'a', payload: price({ productName: '  Arroz  5KG ', store: ' Atacadão ', unitPriceCents: 2590 }) },
+        { id: 'b', payload: price({ unitPriceCents: 0 }) },
+        { id: 'c', payload: price() },
+      ]);
     });
-    expect(id).toBe('obs-id');
-    expect(calls.find((c) => c.op === 'rpc')?.args).toEqual(['record_price_observation', {
-      p_product_name: 'arroz 5kg', p_store: 'Atacadão', p_unit_price_cents: 2590, p_quantity: '2',
-      p_unit: 'un', p_observed_at: '2026-11-21', p_source_list_id: null,
-    }]);
+    // o inválido nem sai do aparelho e não desloca a resposta dos outros
+    expect(statuses).toEqual(['gravado', 'invalido', 'limite']);
+    const sent = calls.filter((c) => c.op === 'rpc');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.args).toEqual(['record_price_observations', { p_rows: [
+      { id: 'a', product_name: 'arroz 5kg', store: 'Atacadão', unit_price_cents: 2590, quantity: '1', unit: 'un', observed_at: '2026-11-21' },
+      { id: 'c', product_name: 'arroz', store: 'Mercado', unit_price_cents: 100, quantity: '1', unit: 'un', observed_at: '2026-11-21' },
+    ] }]);
   });
 
-  it('erro da RPC vira mensagem genérica', async () => {
-    rpcResult = { data: null, error: { code: '23514' } };
+  it('erro do banco ou resposta que não fecha com o lote vira mensagem genérica', async () => {
     const { result } = await renderReady();
-    await expect(result.current.addObservation({
-      productName: 'arroz', store: 'Mercado', unitPriceCents: 100 as Centavos,
-      quantity: '1', unit: 'un', observedAt: '2026-11-21',
-    })).rejects.toThrow('Não foi possível registrar o preço.');
+    for (const reply of [{ data: null, error: { code: '42501' } }, { data: [], error: null }, { data: ['talvez'], error: null }]) {
+      rpcResult = reply;
+      await expect(result.current.recordObservations([{ id: 'a', payload: price() }])).rejects.toThrow('Não foi possível registrar os preços.');
+    }
   });
 
-  it('payload inválido é recusado antes de chamar o banco', async () => {
+  it('só itens inválidos: não chama o banco', async () => {
     const { result } = await renderReady();
-    await expect(result.current.addObservation({
-      productName: 'arroz', store: 'Mercado', unitPriceCents: 0 as Centavos,
-      quantity: '1', unit: 'un', observedAt: '2026-11-21',
-    })).rejects.toThrow();
+    await expect(result.current.recordObservations([{ id: 'a', payload: price({ unitPriceCents: 0 }) }])).resolves.toEqual(['invalido']);
     expect(calls.some((c) => c.op === 'rpc')).toBe(false);
   });
 });

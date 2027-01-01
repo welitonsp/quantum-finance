@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { ShoppingCart, Plus, Trash2, Calendar, CheckCircle2, Circle, Clock, ClipboardPaste } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { todayLocalISO } from '../../shared/lib/txDate';
@@ -32,7 +32,7 @@ import ProductIdentityPanel from './components/ProductIdentityPanel';
 import ProductAliasMemoryPanel from './components/ProductAliasMemoryPanel';
 import { useProductAliasMemory } from './hooks/useProductAliasMemory';
 import ShoppingRadarCard from './components/ShoppingRadarCard';
-import type { AddItemPayload } from './hooks/useShoppingLists';
+import type { AddItemPayload, NewListInput } from './hooks/useShoppingLists';
 import { modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
@@ -64,8 +64,8 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
 };
 
 export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, historyComplete = false }: Props) {
-  const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
-  const { observations: allObservations, addObservation, referenceReady } = usePriceObservations(uid);
+  const { lists, loading, createList, deleteList, checkItem, removeItem, finishList } = useShoppingLists(uid);
+  const { observations: allObservations, recordObservations, referenceReady } = usePriceObservations(uid);
   const today = todayLocalISO();
   // Tudo nesta tela parte dos preços pagos; estimativa de lista não prova compra.
   const observations = useMemo(() => paidObservations(allObservations, today), [allObservations, today]);
@@ -104,12 +104,12 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
 
   const selectedList = lists.find((l) => l.id === selectedListId) ?? null;
 
-  const handleCreateList = useCallback(async (name: string, scheduledDate: string | undefined, items: AddItemPayload[]) => {
-    const listId = await createList(name, scheduledDate);
+  const handleCreateList = useCallback(async (list: NewListInput) => {
+    const { name, items } = list;
     // O preço estimado fica só na lista: não entra no histórico de preços pagos.
-    for (const item of items) await addItem(listId, item);
+    await createList(list);
     toast.success(`Lista "${name}" criada com ${items.length} item${items.length !== 1 ? 's' : ''}`);
-  }, [createList, addItem]);
+  }, [createList]);
 
   const handleDeleteList = useCallback(async (listId: string, listName: string) => {
     if (!confirm(`Excluir lista "${listName}"?`)) return;
@@ -132,6 +132,8 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
   const officialComparison = useMemo(() => compareWithOfficial(inflation, officialMonths), [inflation, officialMonths]);
   const packageComparisons = useMemo(() => comparePackages(observations, today), [observations, today]);
 
+  /** O mesmo até a lista entrar: tocar de novo depois de uma falha não cria duas. */
+  const restockListId = useRef<string>(crypto.randomUUID());
   const handleCreateRestockList = useCallback(async (items: RestockSuggestion[]) => {
     const [, m, d] = today.split('-');
     const payload: AddItemPayload[] = items.map((s) => {
@@ -144,7 +146,8 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
         notes: `Último preço em ${s.lastStore}`,
       };
     });
-    await handleCreateList(`Reposição ${d}/${m}`, undefined, payload);
+    await handleCreateList({ id: restockListId.current, name: `Reposição ${d}/${m}`, items: payload });
+    restockListId.current = crypto.randomUUID();
   }, [today, handleCreateList]);
 
   // Stats
@@ -379,7 +382,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
           aliasMemory={aliasMemory}
           referenceHistory={referenceReady ? observations : undefined}
           onClose={() => setShowNfceImport(false)}
-          onRecordObservation={addObservation}
+          onRecordObservations={recordObservations}
           onRecordTributos={salvarTributos}
           onRecordNota={guardarNota}
           notasGuardadas={notasGuardadas}

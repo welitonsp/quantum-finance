@@ -2,17 +2,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ShoppingPage from '../ShoppingPage';
 
-const { createList, addItem, addObservation } = vi.hoisted(() => ({
+const { createList, recordObservations } = vi.hoisted(() => ({
   createList: vi.fn(),
-  addItem: vi.fn(),
-  addObservation: vi.fn(),
+  recordObservations: vi.fn(),
 }));
 
 vi.mock('../hooks/useShoppingLists', () => ({
-  useShoppingLists: () => ({ lists: [], loading: false, createList, addItem }),
+  useShoppingLists: () => ({ lists: [], loading: false, createList }),
 }));
 vi.mock('../hooks/usePriceObservations', () => ({
-  usePriceObservations: () => ({ observations: [], addObservation }),
+  usePriceObservations: () => ({ observations: [], recordObservations }),
 }));
 vi.mock('../hooks/useNfceTributos', () => ({
   useNfceTributos: () => ({ resumoMensal: [] }),
@@ -41,7 +40,6 @@ function createShoppingList(scheduledDate: string) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 11, 10, 22, 30));
   createList.mockResolvedValue('lista-ficticia');
-  addItem.mockResolvedValue('item-ficticio');
 
   render(<ShoppingPage uid="pessoa-ficticia" />);
   fireEvent.click(screen.getByRole('button', { name: 'Nova lista' }));
@@ -58,10 +56,20 @@ describe('preço estimado da lista', () => {
   it('fica só na lista e não vira preço pago, com ou sem data e loja', async () => {
     createShoppingList('2026-12-18');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Criar lista' })).toBeNull());
-    expect(createList).toHaveBeenCalledWith('Lista fictícia', '2026-12-18');
-    expect(addItem).toHaveBeenCalledWith('lista-ficticia', expect.objectContaining({
-      store: 'Loja fictícia', estimatedUnitPriceCents: 1234,
-    }));
-    expect(addObservation).not.toHaveBeenCalled();
+    expect(createList).toHaveBeenCalledTimes(1);
+    expect(createList).toHaveBeenCalledWith({
+      id: expect.any(String), name: 'Lista fictícia', scheduledDate: '2026-12-18',
+      items: [expect.objectContaining({ store: 'Loja fictícia', estimatedUnitPriceCents: 1234 })],
+    });
+    expect(recordObservations).not.toHaveBeenCalled();
+  });
+
+  it('falhou ao salvar: tentar de novo é a mesma lista', async () => {
+    createList.mockRejectedValueOnce(new Error('sem rede'));
+    createShoppingList('2026-12-18');
+    await screen.findByText(/Erro ao salvar lista/);
+    fireEvent.click(screen.getByRole('button', { name: 'Criar lista' }));
+    await waitFor(() => expect(createList).toHaveBeenCalledTimes(2));
+    expect(createList.mock.calls[1]?.[0].id).toBe(createList.mock.calls[0]?.[0].id);
   });
 });

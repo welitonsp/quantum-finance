@@ -1,16 +1,17 @@
 // Histórico de preços no Supabase (tabela public.price_observations).
-// O cliente não insere direto: a gravação passa pela RPC record_price_observation
+// O cliente não insere direto: a gravação passa pela RPC record_price_observations
 // (security definer), que valida, normaliza a quantidade e registra o processamento.
 import { useCallback } from 'react';
+import { z } from 'zod';
 import { getSupabase } from '../../../shared/api/supabase/client';
 import { logSanitizedFirebaseError } from '../../../shared/lib/firebaseErrorHandling';
 import type { PriceObservation, ShoppingUnit } from '../../../shared/types/shopping';
-import { priceObservationCreateSchema, type PriceObservationCreateInput } from '../../../shared/schemas/shoppingSchemas';
+import { priceObservationCreateSchema } from '../../../shared/schemas/shoppingSchemas';
 import { centsFromBigint } from '../../../hooks/supabase/useAccountsSupabase';
 import { useSupabaseTable } from '../../../hooks/supabase/useSupabaseTable';
 import {
-  normalizeProductName, observationsForProduct, PRICE_OBSERVATIONS_LIMIT,
-  type UsePriceObservationsReturn,
+  normalizeProductName, observationsForProduct, PRICE_BATCH_STATUSES, PRICE_OBSERVATIONS_LIMIT,
+  type PriceBatchItem, type PriceBatchStatus, type UsePriceObservationsReturn,
 } from './priceObservationRules';
 
 export interface PriceObservationRow {
@@ -43,6 +44,8 @@ export function mapPriceObservationRow(row: PriceObservationRow): PriceObservati
   return obs;
 }
 
+const statusesSchema = z.array(z.enum(PRICE_BATCH_STATUSES));
+
 const PRICE_OPTIONS = {
   table: 'price_observations',
   columns: 'id, user_id, product_name, store, unit_price_cents, quantity, unit, observed_at, source_list_id, created_at',
@@ -57,28 +60,35 @@ export function usePriceObservationsSupabase(uid: string): UsePriceObservationsR
   const { items: observations, loading, error, refresh } =
     useSupabaseTable<PriceObservationRow, PriceObservation>(uid, PRICE_OPTIONS);
 
-  const addObservation = useCallback(async (payload: PriceObservationCreateInput): Promise<string> => {
+  const recordObservations = useCallback(async (batch: readonly PriceBatchItem[]): Promise<PriceBatchStatus[]> => {
     if (!uid) throw new Error('Usuário não autenticado.');
-    const parsed = priceObservationCreateSchema.parse({
-      ...payload,
-      productName: normalizeProductName(payload.productName),
-      store: payload.store.trim(),
+    const result: PriceBatchStatus[] = batch.map(() => 'invalido');
+    const rows = batch.flatMap(({ id, payload }, index) => {
+      const parsed = priceObservationCreateSchema.safeParse({
+        ...payload,
+        productName: normalizeProductName(payload.productName),
+        store: payload.store.trim(),
+      });
+      return parsed.success ? [{ index, row: {
+        id,
+        product_name: parsed.data.productName,
+        store: parsed.data.store,
+        unit_price_cents: parsed.data.unitPriceCents,
+        quantity: parsed.data.quantity,
+        unit: parsed.data.unit,
+        observed_at: parsed.data.observedAt,
+      } }] : [];
     });
-    const { data, error } = await getSupabase().rpc('record_price_observation', {
-      p_product_name: parsed.productName,
-      p_store: parsed.store,
-      p_unit_price_cents: parsed.unitPriceCents,
-      p_quantity: parsed.quantity,
-      p_unit: parsed.unit,
-      p_observed_at: parsed.observedAt,
-      p_source_list_id: parsed.sourceListId ?? null,
-    });
-    if (error || typeof data !== 'string') {
+    if (rows.length === 0) return result;
+    const { data, error } = await getSupabase().rpc('record_price_observations', { p_rows: rows.map(({ row }) => row) });
+    const statuses = statusesSchema.length(rows.length).safeParse(data);
+    if (error || !statuses.success) {
       logSanitizedFirebaseError('price_observation_add', error);
-      throw new Error('Não foi possível registrar o preço.');
+      throw new Error('Não foi possível registrar os preços.');
     }
+    rows.forEach(({ index }, i) => { result[index] = statuses.data[i]!; });
     await refresh();
-    return data;
+    return result;
   }, [uid, refresh]);
 
   const forProduct = useCallback(
@@ -86,5 +96,5 @@ export function usePriceObservationsSupabase(uid: string): UsePriceObservationsR
     [observations],
   );
 
-  return { observations, loading, referenceReady: !!uid && !loading && !error, addObservation, forProduct };
+  return { observations, loading, referenceReady: !!uid && !loading && !error, recordObservations, forProduct };
 }

@@ -1,24 +1,51 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 
+type Row = Record<string, unknown>;
 const calls: Array<{ op: string; args: unknown[] }> = [];
-let selectResult: { data: unknown; error: unknown } = { data: [], error: null };
-let readResult: { data: unknown; error: unknown } = { data: null, error: null };
-let writeResult: { data: unknown; error: unknown } = { data: { id: 'new-id' }, error: null };
+/** Linhas do banco de mentira. Cada gravação troca a versão, como o gatilho de `updated_at`. */
+let table: Row[] = [];
+let version = 0;
+let writeError: unknown = null;
+/** Roda entre a leitura e a gravação: é o outro aparelho chegando primeiro. */
+let betweenReadAndWrite: (() => void) | null = null;
+
+const stamp = () => `v${++version}`;
+function otherDevice(change: (row: Row) => void) { change(table[0]!); table[0]!['updated_at'] = stamp(); }
 
 function builder() {
   const b: Record<string, unknown> = {};
-  const record = (op: string) => (...args: unknown[]) => { calls.push({ op, args }); return b; };
-  b['select'] = record('select');
-  b['insert'] = record('insert');
-  b['update'] = record('update');
-  b['delete'] = record('delete');
-  b['eq'] = record('eq');
-  b['order'] = (...args: unknown[]) => { calls.push({ op: 'order', args }); return Promise.resolve(selectResult); };
-  b['single'] = () => Promise.resolve(writeResult);
-  b['maybeSingle'] = () => Promise.resolve(readResult);
-  b['then'] = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
-    Promise.resolve({ error: writeResult.error }).then(res, rej);
+  const filters: Array<[string, unknown]> = [];
+  let op = 'select';
+  let payload: Row = {};
+  const start = (name: string) => (arg?: unknown) => {
+    calls.push({ op: name, args: [arg] });
+    if (name !== 'select') { op = name; payload = arg as Row; }
+    return b;
+  };
+  for (const name of ['select', 'insert', 'update', 'delete']) b[name] = start(name);
+  b['eq'] = (column: string, value: unknown) => { calls.push({ op: 'eq', args: [column, value] }); filters.push([column, value]); return b; };
+  const run = async (): Promise<{ data: Row[] | null; error: unknown }> => {
+    if (op === 'select') {
+      const found = structuredClone(table.filter((r) => filters.every(([c, v]) => r[c] === v)));
+      betweenReadAndWrite?.();
+      return { data: found, error: null };
+    }
+    if (writeError) return { data: null, error: writeError };
+    if (op === 'insert') {
+      if (table.some((r) => r['id'] === payload['id'])) return { data: null, error: { code: '23505' } };
+      const now = stamp();
+      table.push({ ...row(), ...payload, created_at: now, updated_at: now });
+      return { data: null, error: null };
+    }
+    const matched = table.filter((r) => filters.every(([c, v]) => r[c] === v));
+    if (op === 'delete') table = table.filter((r) => !matched.includes(r));
+    else for (const r of matched) Object.assign(r, structuredClone(payload), { updated_at: stamp() });
+    return { data: structuredClone(matched), error: null };
+  };
+  b['order'] = (...args: unknown[]) => { calls.push({ op: 'order', args }); return Promise.resolve({ data: structuredClone(table), error: null }); };
+  b['maybeSingle'] = async () => { const { data, error } = await run(); return { data: data?.[0] ?? null, error }; };
+  b['then'] = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => run().then(res, rej);
   return b;
 }
 
@@ -42,7 +69,7 @@ const ITEM: ShoppingListItem = {
   checked: false, createdAt: '2026-11-20T00:00:00Z',
 };
 
-function row(over: Partial<ShoppingListRow> = {}): ShoppingListRow {
+function row(over: Partial<ShoppingListRow> = {}): ShoppingListRow & Row {
   return {
     id: 'l1', user_id: 'u1', name: 'Mercado', scheduled_date: null,
     estimated_total_cents: '2000', actual_total_cents: null, status: 'open',
@@ -64,9 +91,10 @@ async function renderReady() {
 
 beforeEach(() => {
   calls.length = 0;
-  selectResult = { data: [], error: null };
-  readResult = { data: { items: [ITEM], status: 'open' }, error: null };
-  writeResult = { data: { id: 'new-id' }, error: null };
+  table = [row()];
+  version = 0;
+  writeError = null;
+  betweenReadAndWrite = null;
   vi.clearAllMocks();
 });
 
@@ -94,48 +122,128 @@ describe('mapShoppingListRow', () => {
   });
 });
 
+const BEANS: ShoppingListItem = { ...ITEM, id: 'i2', productName: 'Feijão', estimatedTotalCents: 850 as Centavos };
+const checked = (r: Row) => (r['items'] as ShoppingListItem[]).map((it) => [it.id, it.checked]);
+const pay = (cents: number) => ({ checked: true, actualTotalCents: cents as Centavos });
+
 describe('useShoppingListsSupabase', () => {
   it('carrega as listas mais recentes primeiro', async () => {
-    selectResult = { data: [row()], error: null };
     const { result } = await renderReady();
     await waitFor(() => expect(result.current.lists).toHaveLength(1));
     expect(calls.find((c) => c.op === 'order')?.args).toEqual(['created_at', { ascending: false }]);
   });
 
-  it('cria a lista com nome aparado e sem enviar user_id', async () => {
+  const NEW_LIST = { id: 'nova', name: '  Feira  ', scheduledDate: '2026-11-25', items: [
+    { productName: 'Arroz', quantity: '2', unit: 'un' as const, estimatedUnitPriceCents: 1000 as Centavos, estimatedTotalCents: 2000 as Centavos },
+    { productName: 'Feijão', quantity: '1', unit: 'un' as const, estimatedUnitPriceCents: 850 as Centavos, estimatedTotalCents: 850 as Centavos },
+  ] };
+
+  it('cria a lista inteira numa gravação só, sem enviar user_id', async () => {
     const { result } = await renderReady();
-    let id = '';
-    await act(async () => { id = await result.current.createList('  Feira  ', '2026-11-25'); });
-    expect(id).toBe('new-id');
-    const insert = calls.find((c) => c.op === 'insert')?.args[0] as Record<string, unknown>;
-    expect(insert).toEqual({
-      name: 'Feira', scheduled_date: '2026-11-25', estimated_total_cents: 0, status: 'open', items: [],
+    await act(async () => { await expect(result.current.createList(NEW_LIST)).resolves.toBe('nova'); });
+    expect(calls.filter((c) => c.op === 'insert' || c.op === 'update')).toHaveLength(1);
+    expect(calls.find((c) => c.op === 'insert')?.args[0]).toEqual({
+      id: 'nova', name: 'Feira', scheduled_date: '2026-11-25', estimated_total_cents: 2850, actual_total_cents: null, status: 'open',
+      items: [expect.objectContaining({ productName: 'Arroz', checked: false }), expect.objectContaining({ productName: 'Feijão' })],
     });
   });
 
-  it('adiciona item e recalcula o total estimado', async () => {
+  it('item inválido não deixa lista pela metade', async () => {
     const { result } = await renderReady();
-    await act(async () => {
-      await result.current.addItem('l1', {
-        productName: 'Feijão', quantity: '1', unit: 'un',
-        estimatedUnitPriceCents: 850 as Centavos, estimatedTotalCents: 850 as Centavos,
-      });
-    });
-    const cols = lastUpdate();
-    expect((cols['items'] as ShoppingListItem[]).map((i) => i.productName)).toEqual(['Arroz', 'Feijão']);
-    expect(cols['estimated_total_cents']).toBe(2850);
+    await expect(result.current.createList({ ...NEW_LIST, items: [NEW_LIST.items[0]!, { ...NEW_LIST.items[1]!, quantity: '0' }] })).rejects.toThrow();
+    expect(table).toHaveLength(1);
+  });
+
+  it('repetir depois de uma resposta perdida não cria outra e vale o formulário atual', async () => {
+    const { result } = await renderReady();
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    await act(async () => { await result.current.createList({ ...NEW_LIST, name: 'Feira grande' }); });
+    expect(table.map((r) => r['name'])).toEqual(['Mercado', 'Feira grande']);
+  });
+
+  it('a repetição não desfaz o que outro aparelho mudou na lista', async () => {
+    const { result } = renderHook(() => useShoppingListsSupabase('u1'));
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    // tirar um item por comprar deixa a lista como «open»
+    const change = () => { table[1]!['items'] = (table[1]!['items'] as unknown[]).slice(1); table[1]!['updated_at'] = stamp(); };
+    change();
+    const kept = structuredClone(table[1]!['items']);
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    expect(table[1]!['items']).toEqual(kept);
+  });
+
+  it('a mudança que chega entre a leitura e a repetição também fica', async () => {
+    const { result } = renderHook(() => useShoppingListsSupabase('u1'));
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    betweenReadAndWrite = () => { betweenReadAndWrite = null; table[1]!['items'] = []; table[1]!['updated_at'] = stamp(); };
+    await act(async () => { await result.current.createList(NEW_LIST); });
+    expect(table[1]!['items']).toEqual([]);
   });
 
   it('marcar o único item conclui a lista e grava o total real', async () => {
     const { result } = await renderReady();
+    await act(async () => { await result.current.checkItem('l1', 'i1', { ...pay(1900), actualUnitPriceCents: 950 as Centavos }); });
+    expect(table[0]).toMatchObject({ status: 'done', actual_total_cents: 1900 });
+  });
+
+  it('dois toques ao mesmo tempo: as duas marcações ficam', async () => {
+    table = [row({ items: [ITEM, BEANS] })];
+    const { result } = await renderReady();
     await act(async () => {
-      await result.current.checkItem('l1', 'i1', {
-        checked: true, actualUnitPriceCents: 950 as Centavos, actualTotalCents: 1900 as Centavos,
-      });
+      await Promise.all([result.current.checkItem('l1', 'i1', pay(1900)), result.current.checkItem('l1', 'i2', pay(800))]);
     });
-    const cols = lastUpdate();
-    expect(cols['status']).toBe('done');
-    expect(cols['actual_total_cents']).toBe(1900);
+    expect(checked(table[0]!)).toEqual([['i1', true], ['i2', true]]);
+    expect(table[0]).toMatchObject({ status: 'done', actual_total_cents: 2700 });
+  });
+
+  it('outro aparelho gravou entre a leitura e a gravação: o pedido é refeito sobre a lista nova', async () => {
+    table = [row({ items: [ITEM, BEANS] })];
+    const { result } = await renderReady();
+    betweenReadAndWrite = () => {
+      betweenReadAndWrite = null;
+      otherDevice((r) => { r['items'] = [ITEM, { ...BEANS, checked: true, actualTotalCents: 800 as Centavos }]; });
+    };
+    await act(async () => { await result.current.checkItem('l1', 'i1', pay(1900)); });
+    expect(table[0]).toMatchObject({ status: 'done', actual_total_cents: 2700 });
+    expect(calls.filter((c) => c.op === 'update')).toHaveLength(2);
+  });
+
+  it('o mesmo item com outro preço pede conferência e mostra o que está gravado', async () => {
+    const { result } = await renderReady();
+    otherDevice((r) => { r['items'] = [{ ...ITEM, checked: true, actualTotalCents: 1900 as Centavos }]; });
+    await act(async () => { await expect(result.current.checkItem('l1', 'i1', pay(2100))).rejects.toThrow(/já foi marcado com outro preço/); });
+    expect((table[0]!['items'] as ShoppingListItem[])[0]?.actualTotalCents).toBe(1900);
+    await waitFor(() => expect(result.current.lists[0]?.items[0]?.checked).toBe(true));
+    // marcar de novo sem preço mantém o preço informado no outro aparelho
+    await act(async () => { await result.current.checkItem('l1', 'i1', { checked: true }); });
+    expect((table[0]!['items'] as ShoppingListItem[])[0]?.actualTotalCents).toBe(1900);
+  });
+
+  it('marcado sem preço em um aparelho aceita o preço do outro', async () => {
+    const { result } = await renderReady();
+    otherDevice((r) => { r['items'] = [{ ...ITEM, checked: true }]; });
+    await act(async () => { await result.current.checkItem('l1', 'i1', pay(2100)); });
+    expect(table[0]).toMatchObject({ actual_total_cents: 2100 });
+  });
+
+  it('não remove um item que acabou de ser comprado nem marca um que já saiu', async () => {
+    const { result } = await renderReady();
+    await waitFor(() => expect(result.current.lists).toHaveLength(1));
+    otherDevice((r) => { r['items'] = [{ ...ITEM, checked: true }]; });
+    await act(async () => { await expect(result.current.removeItem('l1', 'i1')).rejects.toThrow(/acabou de ser marcado/); });
+    expect(table[0]!['items']).toHaveLength(1);
+    // visto já marcado na tela, remover é uma decisão consciente
+    await waitFor(() => expect(result.current.lists[0]?.items[0]?.checked).toBe(true));
+    await act(async () => { await result.current.removeItem('l1', 'i1'); });
+    expect(table[0]!['items']).toEqual([]);
+    await act(async () => { await expect(result.current.checkItem('l1', 'i1', { checked: true })).rejects.toThrow(/já foi removido/); });
+  });
+
+  it('lista que não para de mudar: desiste com aviso, sem sobrescrever', async () => {
+    const { result } = await renderReady();
+    betweenReadAndWrite = () => otherDevice(() => undefined);
+    await act(async () => { await expect(result.current.checkItem('l1', 'i1', pay(1900))).rejects.toThrow(/mudando em outro aparelho/); });
+    expect(checked(table[0]!)).toEqual([['i1', false]]);
   });
 
   it('remove item e recalcula o total', async () => {
@@ -146,16 +254,15 @@ describe('useShoppingListsSupabase', () => {
 
   it('remover o item já pago refaz o total real e a situação', async () => {
     const paid = { ...ITEM, id: 'i2', checked: true, actualTotalCents: 2000 as Centavos };
-    readResult = { data: { items: [ITEM, paid] }, error: null };
+    table = [row({ items: [ITEM, paid] })];
     const { result } = await renderReady();
+    await waitFor(() => expect(result.current.lists).toHaveLength(1));
     await act(async () => { await result.current.removeItem('l1', 'i2'); });
     expect(lastUpdate()).toEqual({ items: [ITEM], estimated_total_cents: 2000, actual_total_cents: null, status: 'open' });
-    await act(async () => { await result.current.removeItem('l1', 'i1'); });
-    expect(lastUpdate()).toMatchObject({ items: [paid], actual_total_cents: 2000, status: 'done' });
   });
 
   it('desmarcar reabre a lista concluída e apaga o preço pago', async () => {
-    readResult = { data: { items: [{ ...ITEM, checked: true, actualTotalCents: 1900 as Centavos }], status: 'done' }, error: null };
+    table = [row({ items: [{ ...ITEM, checked: true, actualTotalCents: 1900 as Centavos }], status: 'done' })];
     const { result } = await renderReady();
     await act(async () => { await result.current.checkItem('l1', 'i1', { checked: false }); });
     expect(lastUpdate()).toMatchObject({ items: [ITEM], actual_total_cents: null, status: 'open' });
@@ -168,24 +275,28 @@ describe('useShoppingListsSupabase', () => {
   });
 
   it('lista inexistente recusa a alteração', async () => {
-    readResult = { data: null, error: null };
     const { result } = await renderReady();
-    await expect(result.current.removeItem('lx', 'i1')).rejects.toThrow('Lista não encontrada');
+    await act(async () => { await expect(result.current.removeItem('lx', 'i1')).rejects.toThrow('Esta lista foi excluída.'); });
   });
 
-  it('finaliza, vincula transação e exclui', async () => {
+  it('concluir confere os itens; vincular transação e excluir continuam iguais', async () => {
     const { result } = await renderReady();
+    await act(async () => { await expect(result.current.finishList('l1')).rejects.toThrow('Ainda há item por comprar'); });
+    table = [row({ items: [{ ...ITEM, checked: true }], status: 'in_progress' })];
     await act(async () => { await result.current.finishList('l1'); });
-    expect(lastUpdate()).toEqual({ status: 'done' });
+    expect(table[0]!['status']).toBe('done');
     await act(async () => { await result.current.linkTransaction('l1', 'tx9'); });
     expect(lastUpdate()).toEqual({ linked_transaction_id: 'tx9' });
     await act(async () => { await result.current.deleteList('l1'); });
-    expect(calls.some((c) => c.op === 'delete')).toBe(true);
+    expect(table).toEqual([]);
   });
 
   it('erro do banco vira mensagem genérica', async () => {
     const { result } = await renderReady();
-    writeResult = { data: null, error: { code: '42501' } };
-    await expect(result.current.finishList('l1')).rejects.toThrow('Não foi possível atualizar a lista.');
+    writeError = { code: '42501' };
+    await act(async () => {
+      await expect(result.current.checkItem('l1', 'i1', { checked: true })).rejects.toThrow('Não foi possível atualizar a lista.');
+      await expect(result.current.createList({ id: 'x', name: 'Feira', items: [] })).rejects.toThrow('Não foi possível criar a lista.');
+    });
   });
 });

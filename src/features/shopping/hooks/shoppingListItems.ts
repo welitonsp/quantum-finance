@@ -25,12 +25,25 @@ export interface CheckItemPayload {
   store?: string;
 }
 
+export interface NewListInput {
+  /** Nasce no aparelho e vale para todas as tentativas da mesma lista. */
+  id: string;
+  name: string;
+  scheduledDate?: string | undefined;
+  items: AddItemPayload[];
+}
+
+/** A lista mudou em outro aparelho de um jeito que só a pessoa decide. A mensagem vai para a tela. */
+export class ListConflictError extends Error {
+  override name = 'ListConflictError';
+}
+
 export interface UseShoppingListsReturn {
   lists: ShoppingList[];
   loading: boolean;
-  createList: (name: string, scheduledDate?: string) => Promise<string>;
+  /** Grava a lista com todos os itens de uma vez. Repetir com o mesmo `id` não cria outra. */
+  createList: (input: NewListInput) => Promise<string>;
   deleteList: (listId: string) => Promise<void>;
-  addItem: (listId: string, payload: AddItemPayload) => Promise<void>;
   checkItem: (listId: string, itemId: string, payload: CheckItemPayload) => Promise<void>;
   removeItem: (listId: string, itemId: string) => Promise<void>;
   finishList: (listId: string) => Promise<void>;
@@ -99,9 +112,21 @@ export function compareKnownPrices(items: readonly ShoppingListItem[]): KnownPri
   };
 }
 
-/** Marca/desmarca um item e devolve a lista com totais e situação refeitos. */
+/**
+ * Marca/desmarca um item e devolve a lista com totais e situação refeitos.
+ * O pedido é «marcar o arroz», não «inverter o arroz»: pode ser refeito sobre uma lista
+ * que mudou. Preço já informado em outro aparelho nunca é trocado nem apagado em silêncio.
+ */
 export function applyCheck(current: Pick<ShoppingList, 'items'>, itemId: string, parsed: ParsedCheck): DerivedList {
-  return deriveList((current.items ?? []).map((it) => {
+  const target = current.items.find((it) => it.id === itemId);
+  if (!target) throw new ListConflictError('Este item já foi removido da lista.');
+  if (parsed.checked && target.checked) {
+    if (parsed.actualTotalCents === undefined || parsed.actualTotalCents === target.actualTotalCents) return deriveList(current.items);
+    if (target.actualTotalCents !== undefined) {
+      throw new ListConflictError('Este item já foi marcado com outro preço. Confira antes de mudar.');
+    }
+  }
+  return deriveList(current.items.map((it) => {
     if (it.id !== itemId) return it;
     const { checkedAt: _c, actualUnitPriceCents: _u, actualTotalCents: _t, ...rest } = it;
     const base: ShoppingListItem = { ...rest, checked: parsed.checked };
@@ -112,4 +137,12 @@ export function applyCheck(current: Pick<ShoppingList, 'items'>, itemId: string,
     if (parsed.store !== undefined) updated.store = parsed.store;
     return updated;
   }));
+}
+
+/** Tira um item. `seenChecked` é como ele estava na tela de quem pediu. */
+export function applyRemove(current: Pick<ShoppingList, 'items'>, itemId: string, seenChecked: boolean): DerivedList {
+  if (!seenChecked && current.items.some((it) => it.id === itemId && it.checked)) {
+    throw new ListConflictError('Este item acabou de ser marcado como comprado. Confira antes de remover.');
+  }
+  return deriveList(current.items.filter((it) => it.id !== itemId));
 }

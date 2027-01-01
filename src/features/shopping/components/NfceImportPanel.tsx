@@ -18,6 +18,7 @@ import type { PriceObservationCreateInput } from '../../../shared/schemas/shoppi
 import NfceQrCamera from './NfceQrCamera';
 import { parseGoNfceAccessEntry } from '../lib/nfceAccessEntry';
 import { NfcePdfImportError } from '../lib/nfcePdfLayout';
+import type { PriceBatchItem, PriceBatchStatus } from '../hooks/priceObservationRules';
 import type { PriceObservation } from '../../../shared/types/shopping';
 import { indexPriorNfcePrices, matchAlreadyRecorded, nfcePriceKey } from '../lib/nfcePriceReference';
 import { nfceCivilDate, nfceRecordingDate } from '../lib/nfceDate';
@@ -36,7 +37,8 @@ interface Props {
   onClose: () => void;
   referenceHistory?: readonly PriceObservation[] | undefined;
   aliasMemory?: ProductAliasMemory | undefined;
-  onRecordObservation: (payload: PriceObservationCreateInput) => Promise<string>;
+  /** Grava os preços escolhidos de uma vez; a resposta vem por item, na mesma ordem. */
+  onRecordObservations: (batch: readonly PriceBatchItem[]) => Promise<PriceBatchStatus[]>;
   /** Guarda os impostos da nota para o resumo mensal (opcional). */
   onRecordTributos?: (parsed: NfceParseResult, confirmedAt: Date) => Promise<SalvarTributosResultado>;
   /** Guarda o documento inteiro, item a item (opcional). Não cria lançamento. */
@@ -46,6 +48,8 @@ interface Props {
 }
 
 interface ReviewItem {
+  /** Id do preço que será gravado: tentar de novo com o mesmo id não duplica. */
+  id: string;
   include: boolean;
   recorded: boolean;
   productName: string;
@@ -126,7 +130,7 @@ function parseManualUnitPrice(raw: string): Centavos | null {
     ? cents.toNumber() as Centavos : null;
 }
 
-export default function NfceImportPanel({ onClose, onRecordObservation, onRecordTributos, onRecordNota, notasGuardadas, referenceHistory, aliasMemory }: Props) {
+export default function NfceImportPanel({ onClose, onRecordObservations, onRecordTributos, onRecordNota, notasGuardadas, referenceHistory, aliasMemory }: Props) {
   const [rawInput, setRawInput] = useState('');
   const [accessInput, setAccessInput] = useState('');
   const [fileLoading, setFileLoading] = useState(false);
@@ -177,6 +181,7 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       const parsedQuantity = normalizeQuantidade(item.quantidadeStr);
       const quantity = parsedQuantity ?? '';
       return {
+        id: crypto.randomUUID(),
         include: true,
         recorded: false,
         productName: item.descricaoFiscal.slice(0, 120),
@@ -312,7 +317,10 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
 
   const updateItem = (index: number, patch: Partial<ReviewItem>) => {
     if (savingRef.current) return;
-    setItems((prev) => prev.map((it, i) => (i === index && !it.recorded ? { ...it, ...patch } : it)));
+    // Corrigir um item é outro preço: com o id antigo, o valor novo passaria por já gravado.
+    const fixed = Object.keys(patch).some((field) => field !== 'include');
+    setItems((prev) => prev.map((it, i) => (i === index && !it.recorded
+      ? { ...it, ...patch, ...(fixed ? { id: crypto.randomUUID() } : {}) } : it)));
   };
 
   const issueDay = nfceCivilDate(parsed?.emitidoEm ?? null);
@@ -382,31 +390,37 @@ export default function NfceImportPanel({ onClose, onRecordObservation, onRecord
       }
     }
     const store = parsed.emitenteNome.slice(0, 80);
-    let ok = 0;
-    let failed = 0;
-    for (const { item, index } of included) {
+    let statuses: PriceBatchStatus[] = [];
+    if (included.length > 0) {
       try {
-        await onRecordObservation({
-          productName: item.productName,
-          store,
-          unitPriceCents: item.unitPriceCents,
-          quantity: item.quantity,
-          unit: item.unit as PriceObservationCreateInput['unit'],
-          observedAt,
-        });
-        setItems((prev) => prev.map((entry, i) => i === index ? { ...entry, recorded: true } : entry));
-        ok += 1;
+        statuses = await onRecordObservations(included.map(({ item }) => ({
+          id: item.id,
+          payload: {
+            productName: item.productName,
+            store,
+            unitPriceCents: item.unitPriceCents,
+            quantity: item.quantity,
+            unit: item.unit as PriceObservationCreateInput['unit'],
+            observedAt,
+          },
+        })));
       } catch {
-        failed += 1;
+        statuses = included.map(() => 'invalido');
       }
     }
+    const saved = new Set(included.filter((_, i) => statuses[i] === 'gravado' || statuses[i] === 'ja_gravado').map(({ item }) => item.id));
+    if (saved.size > 0) setItems((prev) => prev.map((entry) => saved.has(entry.id) ? { ...entry, recorded: true } : entry));
+    const ok = saved.size;
+    const waiting = statuses.filter((status) => status === 'limite').length;
+    const failed = included.length - ok - waiting;
     savingRef.current = false;
     setSaving(false);
     setTaxRetry(taxFailed);
     setNoteRetry(noteFailed);
     if (ok > 0) toast.success(`${ok} preço${ok !== 1 ? 's' : ''} registrado${ok !== 1 ? 's' : ''} de ${store}.`);
     if (failed > 0) toast.error(`${failed} item(ns) falharam — tente novamente.`);
-    if (failed === 0 && !taxFailed && !noteFailed) onClose();
+    if (waiting > 0) toast.error(`${waiting} preço${waiting !== 1 ? 's' : ''} não ${waiting !== 1 ? 'couberam' : 'coube'} agora: entram até 240 por hora. Deixe esta tela aberta e confirme de novo mais tarde.`);
+    if (failed === 0 && waiting === 0 && !taxFailed && !noteFailed) onClose();
   };
 
   return (

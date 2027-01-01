@@ -39,7 +39,7 @@ export default function CardDebtsSection({ status, cardDebts }: {
                 <span className="font-semibold text-quantum-fg truncate">{card.name}</span>
                 <span className="font-mono font-semibold text-quantum-fg">{formatBRL(card.totalCents)}</span>
               </div>
-              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-xs text-quantum-fgMuted">
+              <dl className="grid sm:auto-cols-fr sm:grid-flow-col gap-1 text-xs text-quantum-fgMuted">
                 {card.closedCents > 0 && (
                   <div className="flex justify-between sm:block">
                     <dt>Fatura fechada{card.closedDueDateISO ? `, vence ${dayMonthLabel(card.closedDueDateISO)}` : ''}</dt>

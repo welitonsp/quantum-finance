@@ -4,8 +4,8 @@ import Decimal from 'decimal.js';
 import { formatBRL, toCentavos } from '../../../shared/types/money';
 import type { Centavos } from '../../../shared/types/money';
 import type { ShoppingUnit } from '../../../shared/types/shopping';
-import type { AddItemPayload } from '../hooks/useShoppingLists';
-import { shoppingListItemCreateSchema } from '../../../shared/schemas/shoppingSchemas';
+import type { AddItemPayload, NewListInput } from '../hooks/useShoppingLists';
+import { MAX_LIST_ITEMS, shoppingListItemCreateSchema } from '../../../shared/schemas/shoppingSchemas';
 
 const UNITS: { value: ShoppingUnit; label: string }[] = [
   { value: 'un',  label: 'Unidade' },
@@ -94,12 +94,14 @@ export function draftToPayload(draft: DraftItem): DraftResult {
 }
 
 interface Props {
-  onSave: (name: string, scheduledDate: string | undefined, items: AddItemPayload[]) => Promise<void>;
+  onSave: (list: NewListInput) => Promise<void>;
   onClose: () => void;
 }
 
 export default function ShoppingListForm({ onSave, onClose }: Props) {
   const fieldId = useId();
+  // O mesmo em todas as tentativas: salvar de novo depois de uma falha não cria outra lista.
+  const [listId] = useState(() => crypto.randomUUID());
   const [listName, setListName] = useState('');
   const [scheduledDate, setScheduledDate] = useState('');
   const [items, setItems] = useState<(DraftItem & { id: string })[]>([]);
@@ -110,6 +112,7 @@ export default function ShoppingListForm({ onSave, onClose }: Props) {
   function addDraftItem() {
     const result = draftToPayload(draft);
     if (!result.ok) { setError(result.error); return; }
+    if (items.length >= MAX_LIST_ITEMS) { setError(`Uma lista aceita até ${MAX_LIST_ITEMS} itens. Crie outra para o restante.`); return; }
     setError('');
     setItems((prev) => [...prev, { ...draft, id: crypto.randomUUID() }]);
     setDraft(emptyDraft());
@@ -130,7 +133,7 @@ export default function ShoppingListForm({ onSave, onClose }: Props) {
         if (!result.ok) { setError(`"${it.productName.trim()}": ${result.error}`); return; }
         payloads.push(result.payload);
       }
-      await onSave(listName.trim(), scheduledDate || undefined, payloads);
+      await onSave({ id: listId, name: listName.trim(), scheduledDate: scheduledDate || undefined, items: payloads });
       onClose();
     } catch {
       setError('Erro ao salvar lista. Tente novamente.');
