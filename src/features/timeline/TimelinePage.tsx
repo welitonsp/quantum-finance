@@ -14,6 +14,7 @@ import type { Centavos } from '../../shared/types/money';
 import type { DailyBalance, TimelineEvent } from '../../lib/cashflowTimeline';
 
 interface Props {
+  debtEvents?: Parameters<typeof computeCashflowTimeline>[0]['debtEvents'];
   transactions: Transaction[];
   recurringTasks: RecurringTask[];
   currentBalanceCents: Centavos;
@@ -128,14 +129,14 @@ function DayRow({ day, isToday }: { day: DailyBalance; isToday: boolean }) {
   );
 }
 
-export default function TimelinePage({ transactions, recurringTasks, currentBalanceCents, today, cards:timelineCards, status }: Props) {
+export default function TimelinePage({ transactions, recurringTasks, currentBalanceCents, today, cards:timelineCards, debtEvents, status }: Props) {
   const [eventFilter, setEventFilter] = useState<EventFilter>('todos');
   const [showPast, setShowPast] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   const timeline = useMemo(() =>
     status !== 'ready' ? [] : computeCashflowTimeline({
-      historyComplete: true,
+      historyComplete: true, debtEvents,
       currentBalanceCents,
       transactions,
       recurringTasks,
@@ -144,7 +145,7 @@ export default function TimelinePage({ transactions, recurringTasks, currentBala
       incomeScenario: 'median',
       ...(timelineCards ? { cards: timelineCards } : {}),
     }),
-    [currentBalanceCents, transactions, recurringTasks, today, timelineCards, status],
+    [currentBalanceCents, transactions, recurringTasks, today, timelineCards, debtEvents, status],
   );
 
   const filteredTimeline = useMemo((): DailyBalance[] => {
@@ -191,7 +192,7 @@ export default function TimelinePage({ transactions, recurringTasks, currentBala
 
   if (status !== 'ready') return <p role="status" className="text-sm text-quantum-fgMuted">
     {status === 'partial' ? 'Previsão pausada até completar o histórico de movimentações.'
-      : 'Previsão pausada. Confira o saldo, as contas cadastradas e as faturas.'}
+      : 'Previsão pausada. Confira o saldo, as contas cadastradas e as faturas. Confira também as parcelas em Contas a pagar.'}
   </p>;
   const weekly = usesWeeklyCash(timeline);
 
@@ -232,6 +233,7 @@ export default function TimelinePage({ transactions, recurringTasks, currentBala
       <TimelineWidget
         today={today}
         baseTimeline={timeline}
+        debtEvents={debtEvents}
         transactions={transactions}
         recurringTasks={recurringTasks}
         currentBalanceCents={currentBalanceCents}
