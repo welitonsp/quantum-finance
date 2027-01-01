@@ -68,6 +68,17 @@ describe('mapDebtRow / toDebtColumns', () => {
     expect(mapDebtRow({ ...row, fixed_payment_cents: '25000' }).fixedPaymentCents).toBe(25000);
   });
 
+  it('lê vínculos ativos do extrato sem gravá-los na dívida', () => {
+    const debt = mapDebtRow({ ...row, debt_payments: [
+      { transaction_id: 'ativa', undone_at: null },
+      { transaction_id: 'desfeita', undone_at: '2026-12-05' },
+      { transaction_id: null, undone_at: null },
+    ] });
+    expect(debt.paymentTransactionIds).toEqual(['ativa']);
+    expect(toDebtColumns(debt)).not.toHaveProperty('paymentTransactionIds');
+    expect(toDebtColumns(debt)).not.toHaveProperty('debt_payments');
+  });
+
   it('categoria desconhecida vira outro', () => {
     expect(mapDebtRow({ ...row, category: 'agiota' }).category).toBe('outro');
   });
