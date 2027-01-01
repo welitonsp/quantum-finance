@@ -25,6 +25,10 @@ Nada aqui impede o uso. A ordem é a sugerida.
   - [ ] **Com o dono:** PS01 Continuidade (é o item Backup acima), conferir o mês em cada conta quando a tela Hoje avisar (PS07), marcar os testes do banco, do login e a análise de código como obrigatórios na `main` e dizer quem fará a revisão separada (PS04) e fazer uma simulação curta de incidente (PS11).
   - [ ] **Comprovar com o tempo:** PS06 Monitoramento, com sete dias de execuções no ritmo combinado.
 - [ ] **SMS do cartão, parcela e estorno:** reconhecer os dois formatos, depois que chegarem os textos reais.
+- [ ] **Compras, segundo lote (auditoria de 31/12):**
+  - [ ] Duas marcações ao mesmo tempo, no mesmo aparelho ou em dois, não podem apagar uma à outra (gravar só se a lista não mudou desde a leitura).
+  - [ ] Criar a lista inteira numa gravação só: hoje uma falha no meio deixa a lista incompleta.
+  - [ ] Gravar os preços da nota em lote, respeitando o limite de 240 por hora de `record_price_observation`.
 - [ ] **Imposto de Renda (TX01)** — revisão parcial de 27/12/2026 sobre [9cb7cab](https://github.com/welitonsp/quantum-finance/commit/9cb7cabe31b6f402c94d815b8d311d0b2f06aee7). Critérios em [Quantum Tax Advisor](product/QUANTUM-TAX-ADVISOR.md) e [vetores](tax/TEST-VECTORS.md). Manter aberto até reunir as evidências abaixo.
   - **IT-001–005 e IT-010–015** — conferir com conta de teste e dados sintéticos a persistência da ficha, a conciliação do informe e a confirmação em lote de pagamentos, incluindo reembolsos e duplicidades. Reutilizar [#1091](https://github.com/welitonsp/quantum-finance/pull/1091) e [#1100](https://github.com/welitonsp/quantum-finance/pull/1100).
   - **IT-020–025** — confrontar TAX-004 com o programa do exercício 2027. Os [empates das reduções](https://github.com/welitonsp/quantum-finance/pull/1225) e as [3.000 bases do mínimo](https://github.com/welitonsp/quantum-finance/pull/1226) caracterizam o motor. Exigir revisão independente de créditos, excedente, redutor, SPSM e previdência patrocinada. Preservar a estimativa parcial. Verificar em separado as regras do ano-calendário 2027.

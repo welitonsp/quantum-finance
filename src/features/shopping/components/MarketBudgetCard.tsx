@@ -11,6 +11,8 @@ interface Props {
   monthLabel: string;
   /** Parte do teto que veio da sobra do mês anterior; não entra na edição. */
   carriedCents?: number;
+  /** Falso enquanto os lançamentos não carregaram todos: aí o gasto pode estar menor que o real. */
+  historyComplete: boolean;
   /** Recebe o teto em reais; cria ou atualiza o orçamento do mês. */
   onSave: (targetReais: number) => Promise<void>;
 }
@@ -25,7 +27,7 @@ function sobraOuPassa(cents: number): string {
   return cents >= 0 ? `sobram ${formatBRL(cents)}` : `passa ${formatBRL(-cents)}`;
 }
 
-export default function MarketBudgetCard({ summary, monthLabel, carriedCents = 0, onSave }: Props) {
+export default function MarketBudgetCard({ summary, monthLabel, carriedCents = 0, historyComplete, onSave }: Props) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
@@ -111,10 +113,10 @@ export default function MarketBudgetCard({ summary, monthLabel, carriedCents = 0
       {editing ? form : (
         <>
           <div className="flex flex-wrap justify-between gap-x-3 text-sm">
-            <span className="text-quantum-muted">Gasto {formatBRL(summary.spentCents)} de {formatBRL(summary.targetCents)}</span>
-            <span className={summary.remainingCents >= 0 ? 'text-quantum-fg font-mono' : 'text-rose-400 font-mono'}>
+            <span className="text-quantum-muted">{historyComplete ? 'Gasto' : 'Gasto já carregado'} {formatBRL(summary.spentCents)} de {formatBRL(summary.targetCents)}</span>
+            {historyComplete && <span className={summary.remainingCents >= 0 ? 'text-quantum-fg font-mono' : 'text-rose-400 font-mono'}>
               {summary.remainingCents >= 0 ? `Sobram ${formatBRL(summary.remainingCents)}` : `Passou ${formatBRL(-summary.remainingCents)}`}
-            </span>
+            </span>}
           </div>
           <div className="w-full bg-quantum-bg rounded-full h-2">
             <div className={`${BAR[summary.level]} h-2 rounded-full`} style={{ width: `${usedPct}%` }} />
@@ -122,12 +124,23 @@ export default function MarketBudgetCard({ summary, monthLabel, carriedCents = 0
           {carriedCents > 0 && (
             <p className="text-xs text-quantum-muted">O teto inclui {formatBRL(carriedCents)} que sobraram do mês passado.</p>
           )}
-          {summary.openListsCents > 0 && (
+          {!historyComplete && (
+            <p className="text-xs text-quantum-muted">Quanto sobra aparece quando todos os lançamentos carregarem.</p>
+          )}
+          {historyComplete && summary.openListsCents > 0 && (
             <p
               data-testid="orcamento-listas"
               className={`text-xs ${summary.afterListsCents < 0 ? 'text-rose-400' : summary.level === 'perto' ? 'text-amber-400' : 'text-quantum-muted'}`}
             >
-              Suas listas abertas somam {formatBRL(summary.openListsCents)}; com elas, {sobraOuPassa(summary.afterListsCents)}.
+              Suas listas deste mês somam {formatBRL(summary.openListsCents)}; com elas, {sobraOuPassa(summary.afterListsCents)}.
+            </p>
+          )}
+          {(summary.overdueListsCents > 0 || summary.laterListsCents > 0) && (
+            <p data-testid="orcamento-listas-fora" className="text-xs text-quantum-muted">
+              Fora desta conta: {[
+                summary.overdueListsCents > 0 && `${formatBRL(summary.overdueListsCents)} em listas de meses anteriores ainda abertas`,
+                summary.laterListsCents > 0 && `${formatBRL(summary.laterListsCents)} em listas dos próximos meses`,
+              ].filter(Boolean).join(' e ')}.
             </p>
           )}
         </>

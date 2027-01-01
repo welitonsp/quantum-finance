@@ -19,6 +19,7 @@ import { comparePackages } from './lib/unitPrice';
 import { resumirPrecos } from './lib/shoppingSummary';
 import { useShoppingLists } from './hooks/useShoppingLists';
 import { usePriceObservations } from './hooks/usePriceObservations';
+import { observationsForProduct, paidObservations } from './hooks/priceObservationRules';
 import { useNfceTributos, type ResumoMensalTributos } from './hooks/useNfceTributos';
 import { useNfceNotas } from './hooks/useNfceNotas';
 import NotasGuardadasCard from './components/NotasGuardadasCard';
@@ -64,7 +65,10 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
 
 export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, historyComplete = false }: Props) {
   const { lists, loading, createList, deleteList, addItem, checkItem, removeItem, finishList } = useShoppingLists(uid);
-  const { observations, forProduct, addObservation, referenceReady } = usePriceObservations(uid);
+  const { observations: allObservations, addObservation, referenceReady } = usePriceObservations(uid);
+  const today = todayLocalISO();
+  // Tudo nesta tela parte dos preços pagos; estimativa de lista não prova compra.
+  const observations = useMemo(() => paidObservations(allObservations, today), [allObservations, today]);
   const aliasMemory = useProductAliasMemory(uid);
   const { resumoMensal, salvar: salvarTributos } = useNfceTributos(uid);
   const { notas, chaves: notasGuardadas, noLimite: notasNoLimite, guardar: guardarNota, excluir: excluirNota } = useNfceNotas(uid);
@@ -86,8 +90,8 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
     [marketInsight],
   );
   const marketSummary = useMemo(
-    () => (marketBudget ? summarizeMarketMonth(marketBudget, lists) : null),
-    [marketBudget, lists],
+    () => (marketBudget ? summarizeMarketMonth(marketBudget, lists, month) : null),
+    [marketBudget, lists, month],
   );
 
   const handleSaveMarketBudget = useCallback(async (targetReais: number) => {
@@ -102,25 +106,10 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
 
   const handleCreateList = useCallback(async (name: string, scheduledDate: string | undefined, items: AddItemPayload[]) => {
     const listId = await createList(name, scheduledDate);
-    for (const item of items) {
-      await addItem(listId, item);
-      // Record price observations for items with store info
-      if (item.store && item.estimatedUnitPriceCents > 0) {
-        try {
-          await addObservation({
-            productName: item.productName,
-            store: item.store,
-            unitPriceCents: item.estimatedUnitPriceCents,
-            quantity: item.quantity,
-            unit: item.unit,
-            observedAt: scheduledDate ?? todayLocalISO(),
-            sourceListId: listId,
-          });
-        } catch { /* silently ignore observation errors */ }
-      }
-    }
+    // O preço estimado fica só na lista: não entra no histórico de preços pagos.
+    for (const item of items) await addItem(listId, item);
     toast.success(`Lista "${name}" criada com ${items.length} item${items.length !== 1 ? 's' : ''}`);
-  }, [createList, addItem, addObservation]);
+  }, [createList, addItem]);
 
   const handleDeleteList = useCallback(async (listId: string, listName: string) => {
     if (!confirm(`Excluir lista "${listName}"?`)) return;
@@ -137,13 +126,10 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
     setPriceHistoryProduct(productName);
   }, []);
 
-  const today = todayLocalISO();
   const restock = useMemo(() => suggestRestock(observations, today), [observations, today]);
   const inflation = useMemo(() => basketInflation(observations, today), [observations, today]);
   const officialMonths = useOfficialFoodInflation(inflation !== null);
   const officialComparison = useMemo(() => compareWithOfficial(inflation, officialMonths), [inflation, officialMonths]);
-  // Preços com data futura vêm de listas agendadas: ainda não foram pagos.
-  const paidObservations = useMemo(() => observations.filter((o) => o.observedAt <= today), [observations, today]);
   const packageComparisons = useMemo(() => comparePackages(observations, today), [observations, today]);
 
   const handleCreateRestockList = useCallback(async (items: RestockSuggestion[]) => {
@@ -158,7 +144,6 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
         notes: `Último preço em ${s.lastStore}`,
       };
     });
-    // Sem loja no item: o preço sugerido não vira um novo preço registrado.
     await handleCreateList(`Reposição ${d}/${m}`, undefined, payload);
   }, [today, handleCreateList]);
 
@@ -185,13 +170,14 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
           onRemoveItem={(itemId) => removeItem(selectedList.id, itemId)}
           onFinish={() => finishList(selectedList.id)}
           onShowPriceHistory={handleShowPriceHistory}
-          marketBudget={marketBudget}
-          observations={paidObservations}
+          marketBudget={historyComplete ? marketBudget : null}
+          month={month}
+          observations={observations}
         />
         {priceHistoryProduct && (
           <PriceHistoryPanel
             productName={priceHistoryProduct}
-            observations={forProduct(priceHistoryProduct)}
+            observations={observationsForProduct(observations, priceHistoryProduct)}
             onClose={() => setPriceHistoryProduct(null)}
           />
         )}
@@ -347,7 +333,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
       )}
 
       {!budgetsLoading && (
-        <MarketBudgetCard summary={marketSummary} carriedCents={marketInsight?.carriedCents ?? 0} monthLabel={monthName(month)} onSave={handleSaveMarketBudget} />
+        <MarketBudgetCard summary={marketSummary} carriedCents={marketInsight?.carriedCents ?? 0} monthLabel={monthName(month)} historyComplete={historyComplete} onSave={handleSaveMarketBudget} />
       )}
 
       {observations.length > 0 && (
@@ -402,7 +388,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
       {priceHistoryProduct && (
         <PriceHistoryPanel
           productName={priceHistoryProduct}
-          observations={forProduct(priceHistoryProduct)}
+          observations={observationsForProduct(observations, priceHistoryProduct)}
           onClose={() => setPriceHistoryProduct(null)}
         />
       )}

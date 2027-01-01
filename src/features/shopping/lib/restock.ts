@@ -3,9 +3,9 @@
 // listas) e, quando há pelo menos duas compras em dias diferentes, estima o
 // intervalo típico (mediana em dias) e quando a próxima deve acontecer.
 
-import Decimal from 'decimal.js';
 import type { Centavos } from '../../../shared/types/money';
 import type { PriceObservation, ShoppingUnit } from '../../../shared/types/shopping';
+import { lineTotalCents } from './lineTotal';
 import { canonicalProductKey } from './priceIntelligence';
 
 export interface RestockSuggestion {
@@ -108,11 +108,5 @@ export function suggestRestock(
 
 /** Total estimado de um item da lista de reposição, com a mesma conta do formulário de lista. */
 export function restockLineTotalCents(quantity: string, unitPriceCents: number): number {
-  try {
-    const q = new Decimal(quantity.trim().replace(',', '.'));
-    if (q.gt(0) && Number.isSafeInteger(unitPriceCents) && unitPriceCents > 0) {
-      return q.times(unitPriceCents).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
-    }
-  } catch { /* cai no preço unitário */ }
-  return unitPriceCents;
+  return lineTotalCents(quantity, unitPriceCents) ?? unitPriceCents;
 }

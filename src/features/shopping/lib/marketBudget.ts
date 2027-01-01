@@ -2,7 +2,7 @@
 // O teto do mês é o orçamento mensal da categoria "Alimentação" (tabela budgets,
 // a mesma da tela de Orçamentos); o gasto do mês vem dos lançamentos dessa
 // categoria. As listas abertas ainda não viraram lançamento, então entram como
-// previsão por cima do que já foi gasto.
+// previsão por cima do que já foi gasto, cada uma só no mês em que está marcada.
 
 import { fromCentavos, toCentavos, type Centavos } from '../../../shared/types/money';
 import type { ShoppingList } from '../../../shared/types/shopping';
@@ -44,23 +44,37 @@ export interface MarketMonthSummary {
   spentCents: Centavos;
   /** Teto − gasto (negativo quando já passou). */
   remainingCents: Centavos;
-  /** Soma das listas abertas (não concluídas). */
+  /** Soma das listas não concluídas deste mês; lista sem data conta no mês atual. */
   openListsCents: Centavos;
   /** Teto − gasto − listas abertas. */
   afterListsCents: Centavos;
+  /** Listas não concluídas de meses anteriores: mostradas à parte, fora da conta. */
+  overdueListsCents: Centavos;
+  /** Listas marcadas para os próximos meses: fora da conta deste mês. */
+  laterListsCents: Centavos;
   level: MarketBudgetLevel;
 }
 
+type DatedList = Pick<ShoppingList, 'items' | 'status' | 'scheduledDate'>;
+
+/** `month` em aaaa-mm. */
 export function summarizeMarketMonth(
   budget: MarketBudgetInput,
-  lists: readonly Pick<ShoppingList, 'items' | 'status'>[],
+  lists: readonly DatedList[],
+  month: string,
 ): MarketMonthSummary {
   const target = Math.max(0, Math.trunc(budget.targetCents));
   const spent = Math.max(0, Math.trunc(budget.spentCents));
   let open = 0;
+  let overdue = 0;
+  let later = 0;
   for (const list of lists) {
     if (list.status === 'done') continue;
-    open += listProjectedCents(list);
+    const cents = listProjectedCents(list);
+    const listMonth = list.scheduledDate?.slice(0, 7) ?? month;
+    if (listMonth < month) overdue += cents;
+    else if (listMonth > month) later += cents;
+    else open += cents;
   }
   return {
     targetCents: target as Centavos,
@@ -68,6 +82,8 @@ export function summarizeMarketMonth(
     remainingCents: (target - spent) as Centavos,
     openListsCents: open as Centavos,
     afterListsCents: (target - spent - open) as Centavos,
+    overdueListsCents: overdue as Centavos,
+    laterListsCents: later as Centavos,
     level: budgetLevel(spent + open, target),
   };
 }
@@ -82,10 +98,13 @@ export interface ListBudgetCheck {
 
 /** Aviso durante a compra: o gasto do mês mais esta lista cabe no teto? */
 export function checkListAgainstBudget(
-  list: Pick<ShoppingList, 'items' | 'status'>,
+  list: DatedList,
   budget: MarketBudgetInput,
+  month: string,
 ): ListBudgetCheck | null {
   if (list.status === 'done') return null;
+  // O teto e o gasto são deste mês: não dizem nada sobre uma lista dos próximos.
+  if (list.scheduledDate && list.scheduledDate.slice(0, 7) > month) return null;
   const target = Math.max(0, Math.trunc(budget.targetCents));
   if (target <= 0) return null;
   const spent = Math.max(0, Math.trunc(budget.spentCents));

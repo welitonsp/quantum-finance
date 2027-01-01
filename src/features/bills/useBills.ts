@@ -30,24 +30,31 @@ export interface UseBills {
 
 /** Contas e faturas com a situação já calculada pelo banco (RPC my_bills). */
 export function useBills(uid: string): UseBills {
-  const [state, setState] = useState<{ uid: string; bills: Bill[]; failed: boolean } | null>(null);
+  const [state, setState] = useState<{ uid: string; bills: Bill[]; failed: boolean; loading: boolean } | null>(null);
   const latest = useRef(0);
+  const activeUid = useRef(uid);
+  activeUid.current = uid;
 
   const refresh = useCallback(async (): Promise<void> => {
+    if (!uid || activeUid.current !== uid) return;
     const request = ++latest.current;
+    // A última lista pode continuar visível, mas não confirma uma estimativa nova.
+    setState(prev => ({ uid, bills: prev?.uid === uid ? prev.bills : [], failed: false, loading: true }));
     let bills: Bill[] | null = null;
     try {
-      const { data, error } = await getSupabase().rpc('my_bills');
+      const { data, error, count } = await getSupabase().rpc('my_bills', {}, { count: 'exact' });
       if (error) throw error;
-      if (!Array.isArray(data)) throw new Error('bill_shape_invalid');
-      bills = data.map(mapBill);
+      if (!Array.isArray(data) || count !== data.length) throw new Error('bill_coverage_incomplete');
+      const mapped = data.map(mapBill);
+      if (new Set(mapped.map(bill => `${bill.kind}:${bill.key}`)).size !== mapped.length) throw new Error('bill_duplicate');
+      bills = mapped;
     } catch (err) {
       if (request === latest.current) logSanitizedFirebaseError('bills_load', err);
     }
-    if (request !== latest.current) return;
+    if (request !== latest.current || activeUid.current !== uid) return;
     setState(prev => bills
-      ? { uid, bills, failed: false }
-      : { uid, bills: prev?.uid === uid ? prev.bills : [], failed: true });
+      ? { uid, bills, failed: false, loading: false }
+      : { uid, bills: prev?.uid === uid ? prev.bills : [], failed: true, loading: false });
   }, [uid]);
 
   useEffect(() => {
@@ -101,7 +108,7 @@ export function useBills(uid: string): UseBills {
   }, [afterChange]);
 
   const current = state?.uid === uid ? state : null;
-  return { bills: current?.bills ?? [], loading: !!uid && !current, failed: current?.failed ?? false, refresh, pay, undo };
+  return { bills: current?.bills ?? [], loading: !!uid && (!current || current.loading), failed: current?.failed ?? false, refresh, pay, undo };
 }
 
 type CandidateRow = { id: string; description: string; date: string; value_cents: number | string };

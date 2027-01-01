@@ -1,10 +1,8 @@
 import type { PriceObservation } from '../../../shared/types/shopping';
 import { nfceCivilDate } from './nfceDate';
-import { canonicalProductKey } from './priceIntelligence';
+import { canonicalProductKey, productUnitKey as nfcePriceKey } from './priceIntelligence';
 
-export function nfcePriceKey(productName: string, unit: string): string {
-  return JSON.stringify([canonicalProductKey(productName), unit]);
-}
+export { nfcePriceKey };
 
 export function indexPriorNfcePrices(
   observations: readonly PriceObservation[] | undefined,
