@@ -32,7 +32,7 @@ const secret = factor.totp.secret;
 must(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: await stableTotp(secret) }), 'confirmar autenticador');
 
 const rows = async (filter = q => q) =>
-  must(await filter(admin.from('transactions').select('description, deleted_at').eq('user_id', userId)), 'ler lançamentos');
+  must(await filter(admin.from('transactions').select('description, deleted_at, date').eq('user_id', userId)), 'ler lançamentos');
 const active = async () => (await rows(q => q.is('deleted_at', null))).length;
 
 const browser = await chromium.launch(process.env.QF_CHROMIUM ? { executablePath: process.env.QF_CHROMIUM } : {});
@@ -181,10 +181,22 @@ try {
   // Exclusão por período, com senha e código recentes.
   must(await client.auth.signInWithPassword({ email, password }), 'entrar de novo');
   must(await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code: await stableTotp(secret) }), 'código');
-  assert.equal(must(await client.rpc('delete_my_transactions', { p_from: `${month}-01`, p_to: `${month}-01` }), 'excluir período'), 2);
+  const purgeDay = `${month}-01`;
+  // A RPC remove também o registro importado excluído; no dia 1,
+  // o lançamento manual feito hoje pertence ao mesmo intervalo.
+  const beforePurge = await rows();
+  const imported = beforePurge.filter(row => row.description === 'Mercado ficticio importado');
+  const manual = beforePurge.filter(row => row.description === 'Despesa ficticia manual');
+  assert.equal(imported.length, 2);
+  assert.ok(imported.every(row => row.date === purgeDay));
+  assert.equal(imported.filter(row => row.deleted_at !== null).length, 1);
+  assert.equal(manual.length, 1);
+  const expectedPurge = 2 + Number(manual[0].date === purgeDay);
+  assert.equal(must(await client.rpc('delete_my_transactions', { p_from: purgeDay, p_to: purgeDay }), 'excluir período'), expectedPurge);
+  assert.deepEqual(await rows(), beforePurge.filter(row => row.date !== purgeDay));
   const logged = must(await client.from('audit_timeline').select('label').eq('entity', 'transaction_purges'), 'linha do tempo');
   const day = `01/${month.slice(5)}/${month.slice(0, 4)}`;
-  assert.deepEqual(logged, [{ label: `2 lançamentos, de ${day} a ${day}` }]);
+  assert.deepEqual(logged, [{ label: `${expectedPurge} lançamentos, de ${day} a ${day}` }]);
   step('exclusão por período fica registrada na linha do tempo.');
 
   // HT14: pagamento sintético do mesmo ano da ficha, sem depender do relógio.
