@@ -6,6 +6,7 @@ import type { Centavos } from '../shared/types/money';
 import { mapBill } from '../features/bills/bills';
 import { spendingPowerAnswer } from '../features/ai-chat/spendingPowerAnswer';
 import type { Account, RecurringTask, Transaction } from '../shared/types/transaction';
+import { getBillPaymentIssue } from './billPaymentLinkCoverage';
 import { usedTransactionIds } from '../features/statementMatch/statementSearch';
 
 vi.mock('../features/statementMatch/statementSearch', () => ({ usedTransactionIds: vi.fn() }));
@@ -270,35 +271,38 @@ describe('H1: compromissos do mês civil, uma ocorrência por origem', () => {
     expect(result.current.debtCommitmentsCents).toBe(0);
   });
 
-  it('pagamento possivelmente feito no extrato antes do vencimento exige conferência, não novo desconto', () => {
+  it('pagamento possivelmente feito antes do vencimento exige conferência, não novo desconto', async () => {
     const debt = bill({ due_date: '2026-12-28' });
     const tx = { id: 'bank-payment', type: 'saida', description: 'PIX Parcela fictícia', date: '2026-12-25',
       category: 'Outros', value_cents: 80000 as Centavos } as Transaction;
-    const { result, rerender } = renderHook(({ rows, txs }: { rows: ReturnType<typeof bill>[]; txs: Transaction[] }) => useSpendingPower({
-      ...input, billsRead: { ...read(rows), transactions: txs },
-    }), { initialProps: { rows: [debt], txs: [tx] } });
+    const data = { ...read([debt]), transactions: [tx] };
+    const mock = vi.mocked(usedTransactionIds).mockReset().mockResolvedValueOnce(new Set());
+    const paymentIssue = await getBillPaymentIssue(data);
+    const { result, rerender } = renderHook(({ issue }: { issue: Awaited<ReturnType<typeof getBillPaymentIssue>> }) =>
+      useSpendingPower({ ...input, billsRead: { ...data, paymentIssue: issue } }), { initialProps: { issue: paymentIssue } });
     expect(result.current.commitmentsIssue).toBe('review');
-    // O mesmo pagamento já vinculado explicitamente a outra conta não é candidato.
-    rerender({ rows: [debt, bill({ kind: 'conta', ref_id: 'other', description: 'Outra conta', due_date: '2026-12-25',
-      status: 'paga', paid_on: '2026-12-25', transaction_id: tx.id })], txs: [tx] });
+    mock.mockResolvedValueOnce(new Set([tx.id]));
+    rerender({ issue: await getBillPaymentIssue(data) });
     expect(result.current.commitmentsIssue).toBeUndefined();
     expect(result.current.availableCents).toBe(20000);
-    rerender({ rows: [debt], txs: [{ ...tx, type: 'entrada' }] });
-    expect(result.current.commitmentsIssue).toBeUndefined();
+    mock.mockClear();
+    expect(await getBillPaymentIssue({ ...data, transactions: [{ ...tx, type: 'entrada' }] })).toBeUndefined();
+    expect(mock).not.toHaveBeenCalled();
   });
 
-  it('virada de mês: pagamento vinculado fora da janela não bloqueia a margem', () => {
+  it('virada de mês: pagamento vinculado fora da janela não bloqueia a margem', async () => {
     const previous = { id: 'dec-payment', type: 'saida', description: 'Pagamento dezembro', date: '2026-12-30',
       category: 'Outros', value_cents: 80000 as Centavos } as Transaction;
     const january = { ...input, currentYYYYMM: '2027-01' };
     const row = bill({ month: '2027-01', due_date: '2027-01-02' });
-    const { result, rerender } = renderHook(({ links }: { links: Set<string> }) => useSpendingPower({
-      ...january, billsRead: { status: 'ready', today: '2027-01-01', bills: [row], transactions: [previous],
-        paymentLinks: { status: 'ready', used: links } },
-    }), { initialProps: { links: new Set<string>([previous.id]) } });
+    const data: BillsRead = { status: 'ready', today: '2027-01-01', bills: [row], transactions: [previous] };
+    const mock = vi.mocked(usedTransactionIds).mockReset().mockResolvedValueOnce(new Set([previous.id])).mockResolvedValueOnce(new Set());
+    const { result, rerender } = renderHook(({ issue }: { issue: Awaited<ReturnType<typeof getBillPaymentIssue>> }) =>
+      useSpendingPower({ ...january, billsRead: { ...data, paymentIssue: issue } }), { initialProps: { issue: await getBillPaymentIssue(data) } });
+    expect(mock).toHaveBeenCalledWith([previous.id]);
     expect(result.current.commitmentsIssue).toBeUndefined();
     expect(result.current.availableCents).toBe(20000);
-    rerender({ links: new Set<string>() });
+    rerender({ issue: await getBillPaymentIssue(data) });
     expect(result.current.commitmentsIssue).toBe('review');
   });
 
@@ -323,8 +327,9 @@ describe('H1: compromissos do mês civil, uma ocorrência por origem', () => {
       return useSpendingPower({ ...input, currentYYYYMM: '2027-01', billsRead: checked });
     }, { initialProps: { uid: 'first', read: data } });
     expect(result.current.commitmentsIssue).toBe('loading');
-    expect(mock).toHaveBeenCalledWith([previous.id]);
+    await waitFor(() => expect(mock).toHaveBeenCalledWith([previous.id]));
     rerender({ uid: 'second', read: data });
+    await waitFor(() => expect(mock).toHaveBeenCalledTimes(2));
     await act(async () => { old.resolve(new Set([previous.id])); });
     expect(result.current.commitmentsIssue).toBe('loading');
     await act(async () => { next.resolve(new Set([previous.id])); });
