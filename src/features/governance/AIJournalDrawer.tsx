@@ -11,6 +11,7 @@ import type { VerifiedDecision } from './DecisionDiary';
 interface Props {
   items: VerifiedDecision[];
   loading: boolean;
+  unavailable?: boolean;
   open: boolean;
   onClose: () => void;
 }
@@ -62,7 +63,7 @@ function JournalRow({ item: { decision, result }, index }: { item: VerifiedDecis
 
 // ─── Panel ────────────────────────────────────────────────────────────────────
 
-function JournalPanel({ items, loading, onClose }: Omit<Props, 'open'>) {
+function JournalPanel({ items, loading, unavailable = false, onClose }: Omit<Props, 'open'>) {
   const [filter, setFilter] = useState<FilterTab>('all');
 
   const containerRef   = useRef<HTMLDivElement>(null);
@@ -164,14 +165,14 @@ function JournalPanel({ items, loading, onClose }: Omit<Props, 'open'>) {
         {/* Stats */}
         <div className="px-5 py-4 border-b border-quantum-border shrink-0">
           <dl className="grid grid-cols-3 gap-2 text-center">
-            {([['Ações', items.length], ['Cumpridas', score.kept], ['Em andamento', open]] as const).map(([label, value]) => (
+            {([['Ações', items.length], ['Cumpridas', loading || unavailable ? '—' : score.kept], ['Em andamento', loading || unavailable ? '—' : open]] as const).map(([label, value]) => (
               <div key={label} className="flex flex-col-reverse rounded-xl border border-quantum-border bg-quantum-bgSecondary p-3">
                 <dt className="mt-0.5 text-xs text-quantum-fgMuted">{label}</dt>
                 <dd className="text-2xl font-semibold text-quantum-fg">{value}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-2.5 text-xs text-quantum-fgMuted">O resultado é conferido agora, com os seus lançamentos de hoje.</p>
+          <p className="mt-2.5 text-xs text-quantum-fgMuted">{unavailable ? 'Não foi possível conferir todos os resultados.' : 'O resultado é conferido agora, com os seus lançamentos de hoje.'}</p>
         </div>
 
         {/* Filtros */}
@@ -232,13 +233,14 @@ function JournalPanel({ items, loading, onClose }: Omit<Props, 'open'>) {
 // ─── Componente exportado (com portal) ────────────────────────────────────────
 
 export default function AIJournalDrawer(props: Props) {
-  const { items, loading, open, onClose } = props;
+  const { items, loading, unavailable = false, open, onClose } = props;
   return createPortal(
     <AnimatePresence>
       {open && (
         <JournalPanel
           items={items}
           loading={loading}
+          unavailable={unavailable}
           onClose={onClose}
         />
       )}

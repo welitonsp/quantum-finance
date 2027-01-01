@@ -35,22 +35,31 @@ function ResultRow({ label, detail, result }: { label: string; detail: string; r
 /** Copiloto que Cumpre: o combinado (limites, metas e ações confirmadas) ao lado do resultado. Só lê. */
 export default function DecisionDiary({ uid, decisions, loading }: { uid: string; decisions: AIDecision[]; loading: boolean }) {
   const history = useAllTransactions(uid);
-  const { cards, loading: loadingCards } = useCreditCards(uid);
+  const { cards, loading: loadingCards, readyForEstimates: cardsReady } = useCreditCards(uid);
   const { goals, loading: loadingGoals } = useGoals(uid);
-  const { debts, loading: loadingDebts } = useDebts(uid);
+  const { debts, loading: loadingDebts, error: debtsError, readyForEstimates: debtsReady } = useDebts(uid);
   const transactions = useMemo(() => markInvoicesWithoutDetail(history.transactions, cards), [history.transactions, cards]);
-  const historyComplete = !history.loading && !history.error && !loadingCards;
-  const { budgets, loading: loadingBudgets } = useBudgets(uid, transactions, { historyComplete });
+  const historyComplete = !history.loading && !history.error && !loadingCards && cardsReady !== false;
+  const { budgets, loading: loadingBudgets, coverage: budgetCoverage } = useBudgets(uid, transactions, { historyComplete, includeInsights: false });
   const [showJournal, setShowJournal] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
-  const pending = loading || history.loading || loadingCards || loadingGoals || loadingDebts || loadingBudgets;
+  const pending = loading || history.loading || loadingCards || loadingGoals || loadingDebts || loadingBudgets || budgetCoverage === 'loading';
+  const sourceNotice = history.error ? 'Não foi possível conferir os lançamentos.'
+    : budgetCoverage === 'unavailable' ? 'Não foi possível conferir os orçamentos.'
+      : (!loadingCards && cardsReady === false) || (!loadingDebts && (debtsError || debtsReady === false))
+        ? 'Não foi possível conferir cartões ou dívidas.' : null;
+  const complete = historyComplete && !pending && !sourceNotice;
   const data = useMemo<CommitmentData>(() => ({
-    todayISO: todayLocalISO(), complete: historyComplete && !pending, transactions, budgets, goals, debts,
-  }), [historyComplete, pending, transactions, budgets, goals, debts]);
+    todayISO: todayLocalISO(), complete, transactions, budgets, goals, debts,
+  }), [complete, transactions, budgets, goals, debts]);
   const commitments = useMemo(() => listCommitments(data), [data]);
   const verified = useMemo<VerifiedDecision[]>(
-    () => decisions.map(decision => ({ decision, result: verifyDecision(decision, data) })), [decisions, data],
+    () => decisions.map(decision => ({
+      decision,
+      result: sourceNotice && decision.userDecision === 'confirmed' && decision.outcomeStatus === 'applied' && decision.resultId
+        ? { status: 'sem-prova' as const, text: sourceNotice } : verifyDecision(decision, data),
+    })), [decisions, data, sourceNotice],
   );
   const score = commitmentScore(commitments);
 
@@ -70,17 +79,17 @@ export default function DecisionDiary({ uid, decisions, loading }: { uid: string
         <div>
           <h3 className="text-sm font-semibold text-quantum-fg">Seus limites e metas</h3>
           <p className="text-xs text-quantum-fgMuted" role="status">
-            {pending ? 'Conferindo com os seus lançamentos…'
+            {sourceNotice ?? (pending ? 'Conferindo com os seus lançamentos…'
               : score.closed > 0 ? `${score.kept} de ${score.closed} já encerrados foram cumpridos.`
               : commitments.length > 0 ? 'Nenhum encerrado ainda.'
-              : 'Crie um limite por categoria ou uma meta com prazo em Planejamento para acompanhar aqui.'}
+              : 'Crie um limite por categoria ou uma meta com prazo em Planejamento para acompanhar aqui.')}
           </p>
-          {!pending && commitments.length > 0 && (
+          {complete && commitments.length > 0 && (
             <ul className="mt-2 grid gap-x-8 lg:grid-cols-2">
               {commitments.slice(0, showAll ? undefined : FIRST).map(c => <ResultRow key={c.id} label={c.label} detail={c.when} result={c} />)}
             </ul>
           )}
-          {!pending && commitments.length > FIRST && (
+          {complete && commitments.length > FIRST && (
             <button type="button" aria-expanded={showAll} onClick={() => setShowAll(v => !v)} className="min-h-11 text-sm font-semibold text-quantum-accent">
               {showAll ? 'Mostrar menos' : `Ver os ${commitments.length}`}
             </button>
@@ -112,7 +121,7 @@ export default function DecisionDiary({ uid, decisions, loading }: { uid: string
           )}
         </div>
       </div>
-      <AIJournalDrawer items={verified} loading={pending} open={showJournal} onClose={() => setShowJournal(false)} />
+      <AIJournalDrawer items={verified} loading={pending} unavailable={!!sourceNotice} open={showJournal} onClose={() => setShowJournal(false)} />
     </section>
   );
 }
