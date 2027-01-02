@@ -205,6 +205,7 @@ export default defineConfig({
           }
 
           if (
+            normalizedId.includes('/node_modules/react-hot-toast/') ||
             normalizedId.includes('/node_modules/framer-motion/') ||
             normalizedId.includes('/node_modules/lucide-react/')
           ) {
