@@ -1,0 +1,6 @@
+{
+  "date": "2027-01-01",
+  "by": ["ChatGPT"],
+  "title": "Pagamentos de dívidas pelo extrato",
+  "changes": ["O Quantum identifica quais lançamentos do extrato já abateram uma dívida e desconsidera vínculos desfeitos."]
+}

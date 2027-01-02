@@ -21,6 +21,7 @@ export interface DebtRow {
   interest_rate: number | string | null;
   installments: number | null;
   paid_installments: number | null;
+  debt_payments?: { transaction_id: string | null; undone_at: string | null }[];
   due_day_of_month: number | null;
   start_date: string | null;
   category: string | null;
@@ -51,6 +52,10 @@ export function mapDebtRow(row: DebtRow): Debt {
     interestRate: rateFromNumeric(row.interest_rate),
     installments: row.installments ?? 1,
     paidInstallments: row.paid_installments ?? 0,
+    ...(row.debt_payments && {
+      paymentTransactionIds: row.debt_payments.flatMap(payment =>
+        payment.undone_at === null && payment.transaction_id ? [payment.transaction_id] : []),
+    }),
     dueDayOfMonth: row.due_day_of_month ?? 1,
     startDate: row.start_date ?? '',
     category,
@@ -92,7 +97,7 @@ export function toDebtColumns(data: DebtUpdateDTO): Record<string, unknown> {
 
 const DEBT_OPTIONS = {
   table: 'debts',
-  columns: 'id, user_id, name, creditor, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, active, amortization, monthly_fee_cents, fixed_payment_cents, created_at, updated_at',
+  columns: 'id, user_id, name, creditor, total_cents, remaining_cents, interest_rate, installments, paid_installments, due_day_of_month, start_date, category, active, amortization, monthly_fee_cents, fixed_payment_cents, created_at, updated_at, debt_payments(transaction_id, undone_at)',
   orderBy: 'created_at',
   verifyFullCount: true,
   ascending: false,
