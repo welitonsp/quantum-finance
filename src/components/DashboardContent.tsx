@@ -415,7 +415,7 @@ export default function DashboardContent({
       ? firstNegativeDate(cashTimeline.filter(p => p.date <= lastDayISO))
       : null;
   const riskBalance = riskDate === todayISO ? toCentavos(saldo) : cashTimeline.find(p => p.date === riskDate)?.balanceCents;
-  const cashRisk = riskDate ? { date: riskDate, shortfall: riskBalance != null && riskBalance < 0 ? -riskBalance : 0, closesPositive: closingCents !== null && closingCents > 0 } : undefined;
+  const cashRisk = riskDate ? { date: riskDate, shortfall: typeof riskBalance === 'number' && riskBalance < 0 ? -riskBalance : 0, closesPositive: closingCents !== null && closingCents > 0 } : undefined;
   const riskCoverageWarning = billsState && hasFinancialData
     ? billsState.failed || debtSources?.status === 'unavailable'
       ? 'Projeção pausada: contas e parcelas não confirmadas.'
