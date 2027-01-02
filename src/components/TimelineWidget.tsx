@@ -20,6 +20,7 @@ import type { Transaction, RecurringTask } from '../shared/types/transaction';
 import type { Centavos } from '../shared/types/money';
 
 interface Props {
+  debtEvents?: Parameters<typeof computeCashflowTimeline>[0]['debtEvents'];
   transactions: Transaction[];
   recurringTasks: RecurringTask[];
   currentBalanceCents: Centavos;
@@ -90,7 +91,7 @@ export default function TimelineWidget({
   currentBalanceCents,
   today,
   baseTimeline,
-  cards,
+  cards, debtEvents,
 }: Props) {
   const { theme } = useTheme();
   void theme; // used for memoization trigger
@@ -111,7 +112,7 @@ export default function TimelineWidget({
         continue;
       }
       result[s] = computeCashflowTimeline({
-        historyComplete: !!baseTimeline,
+        historyComplete: !!baseTimeline, debtEvents,
         currentBalanceCents,
         transactions,
         recurringTasks,
@@ -122,7 +123,7 @@ export default function TimelineWidget({
       });
     }
     return result;
-  }, [currentBalanceCents, transactions, recurringTasks, todayStr, cards, baseTimeline]);
+  }, [currentBalanceCents, transactions, recurringTasks, todayStr, cards, debtEvents, baseTimeline]);
 
   const activeTimeline = timelines[scenario];
 

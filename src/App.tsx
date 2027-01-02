@@ -1,3 +1,4 @@
+import { debtSchedule } from './features/bills/monthlyDebt';
 import { ScenarioSink, type Scenario } from './features/intelligence/scenario';
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense, useCallback, useMemo } from 'react';
 import { groupOfCategory } from './shared/data/categoryCatalog';
@@ -262,6 +263,11 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     reservedCents: spendingBasisConfirmed && spendingCashBasis ? reserveCents(accounts) : 0 as Centavos,
     billsRead,
   });
+  const timelineDebts = useMemo(() => {
+    if (renderedPage !== 'timeline' || billsRead.status !== 'ready' || spendingPower.commitmentsIssue
+      || billsRead.bills.some(b => b.status !== 'paga' && (b.dueDate <= invoiceReferenceDate || b.status === 'a_conferir'))) return null;
+    return debtSchedule(invoiceReferenceDate, billsRead.bills, debts, allTransactions, recurringTasks);
+  }, [renderedPage, billsRead, spendingPower.commitmentsIssue, invoiceReferenceDate, debts, allTransactions, recurringTasks]);
   const spendingPowerConfirmed = !isPrivacyMode && spendingBasisConfirmed && !spendingPower.commitmentsIssue;
 
   // Onboarding — condição sempre derivada do estado real (nunca um "passo" artificial):
@@ -642,14 +648,15 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                     {renderedPage === 'timeline' && (
                       <TimelinePage
+                        debtEvents={timelineDebts ?? undefined}
                         today={invoiceReferenceDate}
                         transactions={allTransactions}
                         recurringTasks={recurringTasks}
                         currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
                         cards={activeModule === 'geral' && cashPositionReady && spendingCashBasis ? creditCards : undefined}
                         status={historyCoverage !== 'complete' ? historyCoverage
-                          : recurringLoading || creditCardsLoading ? 'loading'
-                          : !recurringReady || recurringError || !creditCardsReady || accountsLoadFailed
+                          : recurringLoading || creditCardsLoading || billsRead.status === 'loading' || spendingPower.commitmentsIssue === 'loading' ? 'loading'
+                          : !timelineDebts || !recurringReady || recurringError || !creditCardsReady || accountsLoadFailed
                             || !Number.isFinite(moduleBalances?.geral?.saldo)
                             || (spendingCashBasis && (!cashPositionReady || hasUnconfirmedCurrentInvoiceTotal(creditCards, allTransactions, invoiceReferenceDate)))
                             ? 'unavailable' : 'ready'}

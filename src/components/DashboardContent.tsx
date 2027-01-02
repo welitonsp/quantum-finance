@@ -1,3 +1,4 @@
+import { debtSchedule } from '../features/bills/monthlyDebt';
 import { useMemo, useCallback, useEffect, useState, lazy, Suspense, type ComponentProps } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -246,18 +247,30 @@ export default function DashboardContent({
 
   // Saldo de caixa: salário, recorrentes e faturas entram no Monte Carlo no dia
   // em que acontecem (em vez de diluídos na média diária).
-  const briefingNeedsCommitments = saldoIsCash && (spendingCommitmentsStatus !== 'ready' || briefingHasUnconfirmedInvoice);
-  const forecastEvents = useMemo(
-    () => (saldoIsCash && !briefingNeedsCommitments ? buildForecastEvents(recurringTasks, creditCards, new Date(`${todayISO}T12:00:00`)) : undefined),
-    [saldoIsCash, briefingNeedsCommitments, recurringTasks, creditCards, todayISO],
-  );
+  const debtEvents = useMemo(() => {
+    if (!billsState) return [];
+    if (billsState.failed || billsState.loading || debtSources?.status !== 'ready') return null;
+    return debtSchedule(todayISO, billsState.bills, debtSources.debts, txSet, recurringTasks, 30);
+  }, [todayISO, billsState, debtSources, txSet, recurringTasks]);
+  const briefingNeedsCommitments = saldoIsCash && (spendingCommitmentsStatus !== 'ready'
+    || briefingHasUnconfirmedInvoice || !debtEvents);
+  const forecastEvents = useMemo(() => {
+    if (!saldoIsCash || briefingNeedsCommitments || !debtEvents) return undefined;
+    const events = buildForecastEvents(recurringTasks, creditCards, new Date(`${todayISO}T12:00:00`));
+    for (const part of debtEvents) {
+      const day = (Date.parse(part.dueDate) - Date.parse(todayISO)) / 86_400_000;
+      if (day >= 0 && day < 30) events.push({ day, amount: -fromCentavos(part.cents) });
+    }
+    return events.sort((a, b) => a.day - b.day);
+  }, [saldoIsCash, briefingNeedsCommitments, debtEvents, recurringTasks, creditCards, todayISO]);
 
   // No saldo de caixa, omitir compromissos não confirmados não equivale a zero.
   const briefingForecastAvailable = historyCoverage === 'complete' && cashForecastBalanceReady && !briefingNeedsCommitments;
-  const isRegisteredBill = useMemo(
-    () => registeredBillPayments(txSet, recurringTasks, todayISO),
-    [txSet, recurringTasks, todayISO],
-  );
+  const isRegisteredBill = useMemo(() => {
+    const registered = registeredBillPayments(txSet, recurringTasks, todayISO);
+    const linked = new Set(debtEvents?.flatMap(part => part.paymentTransactionIds));
+    return (tx: Transaction) => linked.has(tx.id) || registered(tx);
+  }, [txSet, recurringTasks, todayISO, debtEvents]);
   // Mesma conta da Linha do Tempo, para as duas telas mostrarem o mesmo saldo em 30 dias.
   const cashTimeline = useMemo(() => cashForecastNotice !== null || !Number.isFinite(saldo) ? [] : computeCashflowTimeline({
     currentBalanceCents: toCentavos(saldo),
@@ -265,9 +278,9 @@ export default function DashboardContent({
     recurringTasks,
     today: todayISO,
     historyComplete: historyReady,
-    daysAhead: 30,
+    daysAhead: 30, debtEvents: debtEvents ?? undefined,
     ...(forecastEvents ? { cards: creditCards } : {}),
-  }), [cashForecastNotice, saldo, txSet, recurringTasks, todayISO, historyReady, forecastEvents, creditCards]);
+  }), [cashForecastNotice, saldo, txSet, recurringTasks, todayISO, historyReady, forecastEvents, creditCards, debtEvents]);
   const forecast = useForecast(txSet, saldo, cashTimeline, forecastEvents, briefingAllowed && briefingForecastAvailable, isRegisteredBill);
 
   // Budget insights — lifted here so ProactiveBriefing and BudgetWidget share one subscription
@@ -376,12 +389,11 @@ export default function DashboardContent({
   // o painel de Alertas não pode dizer "tudo sob controle" ao lado dele.
   const heroScoreShown = hasFinancialData && heroDiagnosisReady;
   const spendingPowerShown = hasFinancialData && spendingPowerNotice === null;
-  // P14: a série existente começa amanhã e ainda não representa parcelas de
-  // dívida. Não atribua uma data de risco falsa a uma série sem todas as saídas.
+  // A série começa amanhã. Pendências de hoje ou anteriores exigem conferência.
   const lastDayISO = `${todayYYYYMM}-${String(daysInMonth).padStart(2, '0')}`;
-  const missingDatedCommitment = billsState?.bills.some(b =>
+  const missingDatedCommitment = debtEvents === null || billsState?.bills.some(b =>
     b.status !== 'paga' && b.dueDate <= lastDayISO
-    && (b.kind === 'divida' || b.dueDate <= todayISO || b.status === 'a_conferir'));
+    && (b.dueDate <= todayISO || b.status === 'a_conferir'));
   // Receita vencida ainda não registrada também fica fora da série (inicia amanhã).
   const missingDatedIncome = recurringTasks.some(task => {
     if (task.active === false || !isIncome(task.type ?? '') || occurrenceRegistered(task, todayYYYYMM)) return false;
