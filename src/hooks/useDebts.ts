@@ -23,6 +23,8 @@ export interface Debt {
   interestRate: number;        // monthly rate, e.g. 0.0185 = 1.85% a.m.
   installments: number;        // total installments
   paidInstallments: number;
+  /** Somente leitura. Pagamentos vinculados ao extrato e ainda não desfeitos. */
+  readonly paymentTransactionIds?: readonly string[];
   dueDayOfMonth: number;       // day payment is due (1–31)
   startDate: string;           // YYYY-MM-DD
   category: DebtCategory;
@@ -37,8 +39,8 @@ export interface Debt {
   updatedAt: string;
 }
 
-export type DebtCreateDTO = Omit<Debt, 'id' | 'uid' | 'createdAt' | 'updatedAt'>;
-export type DebtUpdateDTO = Partial<Omit<Debt, 'id' | 'uid' | 'createdAt'>>;
+export type DebtCreateDTO = Omit<Debt, 'paymentTransactionIds' | 'id' | 'uid' | 'createdAt' | 'updatedAt'>;
+export type DebtUpdateDTO = Partial<Omit<Debt, 'paymentTransactionIds' | 'id' | 'uid' | 'createdAt'>>;
 
 export interface UseDebtsReturn {
   debts:       Debt[];

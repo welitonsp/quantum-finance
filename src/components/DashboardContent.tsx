@@ -266,10 +266,11 @@ export default function DashboardContent({
 
   // No saldo de caixa, omitir compromissos não confirmados não equivale a zero.
   const briefingForecastAvailable = historyCoverage === 'complete' && cashForecastBalanceReady && !briefingNeedsCommitments;
-  const isRegisteredBill = useMemo(
-    () => registeredBillPayments(txSet, recurringTasks, todayISO),
-    [txSet, recurringTasks, todayISO],
-  );
+  const isRegisteredBill = useMemo(() => {
+    const registered = registeredBillPayments(txSet, recurringTasks, todayISO);
+    const linked = new Set(debtEvents?.flatMap(part => part.paymentTransactionIds));
+    return (tx: Transaction) => linked.has(tx.id) || registered(tx);
+  }, [txSet, recurringTasks, todayISO, debtEvents]);
   // Mesma conta da Linha do Tempo, para as duas telas mostrarem o mesmo saldo em 30 dias.
   const cashTimeline = useMemo(() => cashForecastNotice !== null || !Number.isFinite(saldo) ? [] : computeCashflowTimeline({
     currentBalanceCents: toCentavos(saldo),

@@ -34,6 +34,7 @@ const NEXT_MONTH_FROM_DAY = 25;
 
 export interface MonthDebtItem {
   key: string;
+  debtId?: string;
   group: DebtGroup;
   description: string;
   detail: string;
@@ -115,6 +116,7 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
     if (bill.status === 'a_conferir' && bill.dueDate.slice(0, 7) < thisMonth) { uncheckedBefore += 1; continue; }
     items.push({
       key: `${bill.kind}:${bill.key}`,
+      ...(bill.kind === 'divida' ? { debtId: bill.refId } : {}),
       group: GROUP_OF_KIND[bill.kind],
       description: bill.description,
       detail: bill.kind === 'cartao' ? (bill.partial ? 'Fatura aberta, valor até agora' : 'Fatura fechada')
@@ -184,7 +186,7 @@ export function buildMonthlyDebts(input: MonthlyDebtInput): MonthlyDebts {
       if (bills.some(b => b.kind === 'divida' && b.refId === debt.id && b.month === month)) continue;
       const cents = next();
       if (cents <= 0) break;
-      items.push({ key: `divida:${debt.id}:${month}`, group: 'divida', description: debt.name, detail: 'Parcela', dueDate, cents, status: 'a_vencer' });
+      items.push({ key: `divida:${debt.id}:${month}`, group: 'divida', debtId: debt.id, description: debt.name, detail: 'Parcela', dueDate, cents, status: 'a_vencer' });
     }
   }
 
@@ -293,5 +295,9 @@ export function debtSchedule(today: string, bills: readonly Bill[] | null | unde
       if (due && todayLocalISO(due) === e.dueDate) return null;
     }
   }
-  return events;
+  const links = new Map(active.map(d => [d.id, d.paymentTransactionIds ?? []]));
+  return events.map(event => ({
+    ...event,
+    paymentTransactionIds: links.get(event.debtId ?? '') ?? [],
+  }));
 }
