@@ -43,6 +43,8 @@ for (const { width, height, consent } of [
     const navBox = await nav.boundingBox();
     expect(mainBox!.y + mainBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
 
+    await expect(nav.getByRole('button', { name: 'Lançar', exact: true })).toBeVisible();
+    await expect(nav.getByRole('button', { name: 'IA', exact: true })).toHaveCount(0);
     await nav.getByRole('button', { name: 'Movimentações', exact: true }).click();
     const tablist = main.getByRole('tablist');
     const tabs = tablist.getByRole('tab');
@@ -64,7 +66,8 @@ for (const { width, height, consent } of [
     await expect(tablist.getByRole('tab', { name: 'Movimentações' })).toHaveAttribute('aria-selected', 'true');
 
     await main.evaluate(el => { el.scrollTop = 1000; });
-    await nav.getByRole('button', { name: 'IA', exact: true }).click();
+    await nav.getByRole('button', { name: 'Hoje', exact: true }).click();
+    await page.getByRole('button', { name: 'Analisar meu mês', exact: true }).click();
     await expect.poll(() => main.evaluate(el => el.scrollTop)).toBe(0);
     const launch = main.getByRole('button', { name: 'Abrir assistente Quantum AI' });
     await expect(main.getByText(consent ? /Consentimento ativo/ : /Consentimento desativado/)).toBeVisible();

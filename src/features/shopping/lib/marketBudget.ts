@@ -4,11 +4,25 @@
 // categoria. As listas abertas ainda não viraram lançamento, então entram como
 // previsão por cima do que já foi gasto, cada uma só no mês em que está marcada.
 
-import { fromCentavos, toCentavos, type Centavos } from '../../../shared/types/money';
+import { formatBRL, fromCentavos, toCentavos, type Centavos } from '../../../shared/types/money';
 import type { ShoppingList } from '../../../shared/types/shopping';
 
 /** Categoria cujo orçamento mensal funciona como teto do mercado. */
 export const MARKET_BUDGET_CATEGORY = 'Alimentação';
+
+/** Simulação local de uma saída adicional. Nunca altera o orçamento nem o caixa. */
+export function marketCashImpact(available: number | null, remaining: number, amount: number): string | undefined {
+  if (available === null || amount <= 0 || ![available, remaining, amount].every(Number.isSafeInteger)) return undefined;
+  const cash = available - amount;
+  const budget = remaining - amount;
+  if (!Number.isSafeInteger(cash) || !Number.isSafeInteger(budget)) return undefined;
+  const margin = cash < 0 ? 'faltariam ' + formatBRL(-cash) : 'restariam ' + formatBRL(cash);
+  const limit = budget < 0 ? 'o excesso seria de ' + formatBRL(-budget) : 'restariam ' + formatBRL(budget);
+  const cap = Math.min(available, remaining);
+  const tip = cap > 0 && cap < amount ? ' Para respeitar os dois limites, reduza para ' + formatBRL(cap) + '.' : '';
+  return 'Se ' + formatBRL(amount) + ' saíssem hoje à vista, além dos gastos já registrados, ' + margin +
+    ' na margem de Hoje. Em Alimentação, ' + limit + '.' + tip;
+}
 
 export type MarketBudgetLevel = 'ok' | 'perto' | 'estourado';
 

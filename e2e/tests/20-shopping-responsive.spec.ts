@@ -32,9 +32,10 @@ test('Linha do Tempo quebra a linha de filtros em 320px', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Abrir menu mobile', exact: true }).click();
   await page.getByRole('dialog', { name: 'Navegação principal' })
-    .getByRole('button', { name: 'Análises', exact: true }).click();
+    .getByRole('button', { name: 'Hoje', exact: true }).click();
   const main = page.getByRole('main');
-  await main.getByRole('tab', { name: 'Timeline Financeira', exact: true }).click();
+  await main.getByRole('tab', { name: 'Projeções', exact: true }).click();
+  await main.getByRole('button', { name: 'Ver 90 dias, com cenários' }).click();
   const filter = main.getByRole('button', { name: 'Média diária', exact: true });
   await filter.scrollIntoViewIfNeeded();
   await expect(filter).toBeInViewport({ ratio: 1 });

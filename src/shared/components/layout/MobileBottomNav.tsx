@@ -1,4 +1,4 @@
-import { LayoutDashboard, Clock, Target, BrainCircuit, Menu } from 'lucide-react';
+import { LayoutDashboard, Clock, Target, Plus, Menu } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 export interface MobileNavItem {
@@ -23,8 +23,8 @@ interface Props {
 const DEFAULT_ITEMS: MobileNavItem[] = [
   { id: 'dashboard', label: 'Hoje',         icon: LayoutDashboard },
   { id: 'history',   label: 'Movimentações', shortLabel: 'Histórico', icon: Clock },
+  { id: 'new-transaction', label: 'Lançar', icon: Plus },
   { id: 'planning',  label: 'Planejar',     icon: Target },
-  { id: 'copilot',   label: 'IA',           icon: BrainCircuit },
 ];
 
 /**

@@ -22,7 +22,8 @@ for (const { width, theme } of [{ width: 320, theme: 'dark' }, { width: 1440, th
     const nav = width < 1024
       ? page.getByRole('navigation', { name: 'Navegação principal' })
       : page.getByRole('navigation', { name: 'Módulos do sistema' });
-    await nav.getByRole('button', { name: 'IA', exact: true }).click();
+    await nav.getByRole('button', { name: 'Hoje', exact: true }).click();
+    await page.getByRole('button', { name: 'Analisar meu mês', exact: true }).click();
 
     const local = page.getByRole('region', { name: 'Análises locais' });
     const agents = page.getByRole('region', { name: 'Ferramentas de IA' });
@@ -132,8 +133,9 @@ test('Central Quantum AI e Briefing IA aguardam histórico completo', async ({ p
   const alerts = page.getByRole('region', { name: 'Alertas e ações urgentes' });
   await expect(alerts.getByRole('status')).toContainText('Ainda faltam lançamentos');
   await expect(alerts.getByRole('button', { name: 'Orçamento em atenção: Outros' })).toHaveCount(0);
-  await nav.getByRole('button', { name: 'IA', exact: true }).click();
-  await page.getByRole('tab', { name: 'Quantum AI', exact: true }).click();
+  await nav.getByRole('button', { name: 'Hoje', exact: true }).click();
+  await page.getByRole('button', { name: 'Analisar meu mês', exact: true }).click();
+  await page.getByRole('button', { name: 'Ir para Quantum AI', exact: true }).click();
   const main = page.getByRole('main');
   const coverage = main.getByRole('region', { name: 'Cobertura do histórico' });
   await expect(coverage.getByRole('status')).toContainText('Histórico financeiro incompleto', { timeout: 20_000 });
@@ -206,8 +208,9 @@ test('Central Quantum AI calcula comprometimento só com despesas recorrentes at
   })));
   await page.reload();
   await dismissOnboardingIfPresent(page);
-  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'IA', exact: true }).click();
-  await page.getByRole('tab', { name: 'Quantum AI', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Módulos do sistema' }).getByRole('button', { name: 'Hoje', exact: true }).click();
+  await page.getByRole('button', { name: 'Analisar meu mês', exact: true }).click();
+  await page.getByRole('button', { name: 'Ir para Quantum AI', exact: true }).click();
 
   const fixed = page.getByRole('region', { name: 'Comprometimento com despesas fixas' });
   await expect(fixed.getByText('40,0%', { exact: true })).toBeVisible();

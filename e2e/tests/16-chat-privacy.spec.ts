@@ -52,7 +52,8 @@ test('modo privacidade desmonta o chat aberto e não deixa uma resposta atrasada
     await expect(fab).toHaveCount(0);
     await expect(page.getByText(sent, { exact: true })).toHaveCount(0);
     const nav = page.getByRole('navigation', { name: 'Módulos do sistema' });
-    await nav.getByRole('button', { name: 'IA', exact: true }).click();
+    await nav.getByRole('button', { name: 'Hoje', exact: true }).click();
+    await page.getByRole('button', { name: 'Analisar meu mês', exact: true }).click();
     await expect(access).toHaveCount(0);
     await expect(page.getByText('Assistente indisponível com os valores escondidos.')).toBeVisible();
   } finally {
