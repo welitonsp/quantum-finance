@@ -170,6 +170,20 @@ describe('parcelas no caixa de 90 dias', () => {
     expect(debtSchedule(today, [jan, advance], [{ ...loan, paidInstallments: 1, remainingCents: 60000 as Centavos }], [], [])
       ?.map(e => e.dueDate)).toEqual(['2027-01-12', '2027-03-12']);
   });
+  it('não dilui parcelas do extrato na média nem exclui outra despesa de mesmo valor', () => {
+    const history = ['2026-10-12', '2026-11-12', '2026-12-12'].map((date, i) =>
+      tx({ id: 'p' + i, date, description: 'Débito', value_cents: 30000 as Centavos }));
+    const linked = { ...loan, paymentTransactionIds: history.map(t => t.id) };
+    const forecast = (transactions: Transaction[]) => computeCashflowTimeline({
+      today, transactions, recurringTasks: [], daysAhead: 90, currentBalanceCents: 100000 as Centavos,
+      debtEvents: debtSchedule(today, [jan], [linked], transactions, [])!,
+    });
+    const series = forecast(history);
+    expect(firstNegativeDate(series)).toBeNull();
+    expect(series[series.length - 1]?.balanceCents).toBe(10000);
+    const other = { ...history[0]!, id: 'outra' };
+    expect(firstNegativeDate(forecast([...history, other]))).not.toBeNull();
+  });
   it('pausa diante de lacuna, repetição ou parcela a conferir', () => {
     expect(debtSchedule(today, [], [loan], [], [])).toBeNull();
     expect(debtSchedule(today, [jan, jan], [loan], [], [])).toBeNull();
