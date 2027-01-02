@@ -122,7 +122,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // H0.1c · Os valores são escondidos dentro das telas (valueMask). Só a tela que
   // a máscara não cobre (texto livre da IA) deixa de montar.
   const renderedPage = privateWorkspaceTitle ? '__privacidade__' : currentPage;
-  const workspace = workspaceFor(currentPage);
+  const workspace = workspaceFor(renderedPage);
   const hojeView = HOJE_VIEWS[workspace];
   const governanceView = GOVERNANCE_VIEWS[renderedPage];
 
@@ -323,7 +323,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     .filter(c => c.isActive && c.type !== 'entrada' && !groupOfCategory(c).outOfSpending).map(c => c.name), [categories]);
 
   // As duas projeções dividem a aba do Gêmeo; a troca fica dentro da tela.
-  const tabPage = currentPage === 'simulation' ? 'gemelo' : workspace;
+  const tabPage = currentPage === 'simulation' ? 'gemelo' : workspaceFor(currentPage);
   const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === tabPage));
   // A primeira aba é o destino de entrada do grupo nos dois menus.
   const activeSection = pageTabs?.[0]?.id ?? currentPage;
@@ -430,7 +430,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         }
         header={
           <Header
-            currentPage={workspace}
+            currentPage={workspaceFor(currentPage)}
             currentMonth={currentMonth}
             currentYear={currentYear}
             handlePrevMonth={handlePrevMonth}
@@ -476,19 +476,19 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
                 {workspace === 'dashboard' && (
-                  <button type="button" className="btn-quantum-secondary mb-3 min-h-11" aria-expanded={currentPage !== workspace}
-                    onClick={() => setCurrentPage(currentPage === workspace ? 'copilot' : 'dashboard')}>
+                  <button type="button" className="btn-quantum-secondary mb-3 min-h-11" aria-expanded={renderedPage !== workspace}
+                    onClick={() => setCurrentPage(renderedPage === workspace ? 'copilot' : 'dashboard')}>
                     <BrainCircuit aria-hidden="true" className="h-4 w-4" />
-                    {currentPage === workspace ? 'Analisar meu mês' : 'Fechar análise'}
+                    {renderedPage === workspace ? 'Analisar meu mês' : 'Fechar análise'}
                   </button>
                 )}
                 {workspace === 'planning' && (
-                  <button type="button" className="btn-quantum-secondary mb-3 min-h-11" aria-expanded={currentPage === 'shared-finance'}
-                    onClick={() => setCurrentPage(currentPage === 'shared-finance' ? 'planning' : 'shared-finance')}>
-                    {currentPage === 'shared-finance' ? 'Fechar divisão de despesas' : 'Dividir despesas'}
+                  <button type="button" className="btn-quantum-secondary mb-3 min-h-11" aria-expanded={renderedPage === 'shared-finance'}
+                    onClick={() => setCurrentPage(renderedPage === 'shared-finance' ? 'planning' : 'shared-finance')}>
+                    {renderedPage === 'shared-finance' ? 'Fechar divisão de despesas' : 'Dividir despesas'}
                   </button>
                 )}
-                {currentPage === 'timeline' && (
+                {renderedPage === 'timeline' && (
                   <button type="button" className="btn-quantum-secondary mb-3 min-h-11" onClick={() => setCurrentPage('hoje-projecoes')}>
                     Fechar detalhe dos 90 dias
                   </button>
