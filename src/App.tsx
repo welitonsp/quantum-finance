@@ -711,7 +711,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                     {renderedPage === 'purchase-simulator' && (
                       <PurchaseSimulator
-                        transactions={displayedTransactions}
+                        availableCents={spendingPowerConfirmed ? spendingPower.availableCents : null}
+                        transactions={allTransactions}
                         balances={moduleBalances}
                         uid={safeUID}
                         creditCards={creditCards}
@@ -723,7 +724,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                   </>
                 )}
-                {renderedPage === 'shopping'   && <ShoppingPage uid={safeUID} transactions={allTransactions} historyComplete={historyCoverage === 'complete'} />}
+                {renderedPage === 'shopping'   && <ShoppingPage availableCents={spendingPowerConfirmed ? spendingPower.availableCents : null} uid={safeUID} transactions={allTransactions} historyComplete={historyCoverage === 'complete'} />}
                 {renderedPage === 'remuneracao' && <RemuneracaoPage uid={safeUID} mode="monthly" />}
                 {renderedPage === 'remuneracao-anual' && <RemuneracaoPage uid={safeUID} mode="annual" />}
                 {renderedPage === 'ir'          && <IRPage key={safeUID} uid={safeUID} />}

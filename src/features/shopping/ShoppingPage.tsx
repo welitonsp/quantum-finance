@@ -7,7 +7,7 @@ import type { Centavos } from '../../shared/types/money';
 import type { ShoppingList } from '../../shared/types/shopping';
 import type { Transaction } from '../../shared/types/transaction';
 import { currentMonthStr, useBudgets } from '../../hooks/useBudgets';
-import { MARKET_BUDGET_CATEGORY, summarizeMarketMonth } from './lib/marketBudget';
+import { MARKET_BUDGET_CATEGORY, marketCashImpact, summarizeMarketMonth } from './lib/marketBudget';
 import MarketBudgetCard from './components/MarketBudgetCard';
 import CestaNoTempoCard from './components/CestaNoTempoCard';
 import PackageCompareCard from './components/PackageCompareCard';
@@ -36,6 +36,7 @@ import type { AddItemPayload, NewListInput } from './hooks/useShoppingLists';
 import { modulePrimaryButton, moduleSecondaryButton } from '../../shared/components/ui/ModuleLayout';
 
 interface Props {
+  availableCents?: number | null;
   uid: string;
   /** Lançamentos para medir o gasto do mês com mercado (categoria Alimentação). */
   transactions?: Transaction[];
@@ -63,7 +64,7 @@ const STATUS_ICON: Record<ShoppingList['status'], React.ReactNode> = {
   done: <CheckCircle2 size={14} className="text-green-400" />,
 };
 
-export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, historyComplete = false }: Props) {
+export default function ShoppingPage({ availableCents = null, uid, transactions = NO_TRANSACTIONS, historyComplete = false }: Props) {
   const { lists, loading, createList, deleteList, checkItem, removeItem, finishList } = useShoppingLists(uid);
   const { observations: allObservations, recordObservations, referenceReady } = usePriceObservations(uid);
   const today = todayLocalISO();
@@ -77,7 +78,7 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
   const [showNfceImport, setShowNfceImport] = useState(false);
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [priceHistoryProduct, setPriceHistoryProduct] = useState<string | null>(null);
-  const { insights: budgetInsights, budgets, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions, { historyComplete });
+  const { insights: budgetInsights, budgets, coverage, loading: budgetsLoading, addBudget, updateBudget } = useBudgets(uid, transactions, { historyComplete });
 
   const month = currentMonthStr();
   const marketInsight = budgetInsights.find(
@@ -93,6 +94,10 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
     () => (marketBudget ? summarizeMarketMonth(marketBudget, lists, month) : null),
     [marketBudget, lists, month],
   );
+
+  const cashImpact = !loading && !budgetsLoading && coverage === 'ready' && historyComplete && marketSummary
+    ? marketCashImpact(availableCents, marketSummary.remainingCents, marketSummary.openListsCents)
+    : undefined;
 
   const handleSaveMarketBudget = useCallback(async (targetReais: number) => {
     const existing = budgets.find(
@@ -337,6 +342,12 @@ export default function ShoppingPage({ uid, transactions = NO_TRANSACTIONS, hist
 
       {!budgetsLoading && (
         <MarketBudgetCard summary={marketSummary} carriedCents={marketInsight?.carriedCents ?? 0} monthLabel={monthName(month)} historyComplete={historyComplete} onSave={handleSaveMarketBudget} />
+      )}
+
+      {cashImpact && (
+        <p className="break-words text-sm leading-relaxed text-quantum-fg">
+          Listas abertas deste mês · {cashImpact} Confira se todos os itens têm preço.
+        </p>
       )}
 
       {observations.length > 0 && (

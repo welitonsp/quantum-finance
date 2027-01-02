@@ -16,7 +16,7 @@ import { gemeloData } from '../simulation/useGemeloData';
 import { buildNonMonthly, shiftMonth } from '../planning/nonMonthly/nonMonthly';
 import { contracts, provision } from '../planning/preventionEngine';
 import { taggedFlow } from '../planning/lifeCalculations';
-import { MARKET_BUDGET_CATEGORY, summarizeMarketMonth } from '../shopping/lib/marketBudget';
+import { MARKET_BUDGET_CATEGORY, marketCashImpact, summarizeMarketMonth } from '../shopping/lib/marketBudget';
 import { buildSeries, measurePeriod, mergeSeries } from '../investments/performance';
 import { lastTaxSimulation } from '../ir/tax/taxChat';
 import { mapAuditTimelineRow } from '../../hooks/supabase/useAuditLogsSupabase';
@@ -242,6 +242,7 @@ export async function answer(q: Question, sources: Sources = records(q.uid,q.sig
       const estimate = forecast(market);
       return join('Alimentação · teto de ' + brl(m.targetCents) + ', gasto de ' + brl(m.spentCents) + '. Com ' + brl(m.openListsCents) +
         ' nas listas deste mês, ' + balance(m.afterListsCents) + ' no orçamento. As listas são uma previsão, não uma saída do caixa.',
+        validPower(power) ? marketCashImpact(power.availableCents, m.remainingCents, m.openListsCents) : undefined,
         m.overdueListsCents === 0 ? undefined : 'Fora da conta: ' + brl(m.overdueListsCents) + ' em listas de meses anteriores ainda abertas.',
         m.laterListsCents === 0 ? undefined : 'Fora da conta: ' + brl(m.laterListsCents) + ' em listas dos próximos meses.',
         estimate && estimate + ' As listas não foram somadas à projeção para evitar duplicidade.');

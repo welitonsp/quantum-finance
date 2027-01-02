@@ -18,6 +18,8 @@ import { simulatePurchase, DEFAULT_CDI_MONTHLY, DEFAULT_CDI_REFERENCIA } from '.
 /** "1,07" — padrão do campo CDI mensal (%) no formato brasileiro. */
 const DEFAULT_CDI_MONTHLY_STR = (DEFAULT_CDI_MONTHLY * 100).toFixed(2).replace('.', ',');
 import type { PurchaseSimulatorResult, VerdictColor } from '../../lib/purchaseSimulator';
+import { useBudgets } from '../../hooks/useBudgets';
+import { MARKET_BUDGET_CATEGORY, marketCashImpact } from '../shopping/lib/marketBudget';
 import { usePrivacy } from '../../contexts/PrivacyContext';
 import type { Transaction, ModuleBalances, CreditCardWithMetrics } from '../../shared/types/transaction';
 import { useAgentAction } from '../../hooks/useAgentAction';
@@ -98,6 +100,7 @@ const VERDICT_META: Record<VerdictColor, {
 
 // ─── Props ─────────────────────────────────────────────────────────────────────
 interface Props {
+  availableCents?: number | null;
   transactions: Transaction[];
   balances: Partial<ModuleBalances> | null;
   uid?: string;
@@ -106,8 +109,21 @@ interface Props {
 }
 
 // ─── Componente principal ──────────────────────────────────────────────────────
-export default function PurchaseSimulator({ balances, onRegisterPurchase, creditCards }: Props) {
+function MarketImpact({ uid, transactions, available, amount }: {
+  uid: string; transactions: Transaction[]; available: number; amount: number;
+}) {
+  const { insights, loading, coverage } = useBudgets(uid, transactions, { historyComplete: true });
+  if (loading || coverage !== 'ready') return null;
+  const month = todayLocalISO().slice(0, 7);
+  const budget = insights.find(b => b.month === month && b.category.trim().toLowerCase() === MARKET_BUDGET_CATEGORY.toLowerCase());
+  if (!budget) return null;
+  const impact = marketCashImpact(available, budget.limitCents - Math.max(0, budget.spentCents), amount);
+  return impact ? <p className="text-sm leading-relaxed text-quantum-fg">{impact}</p> : null;
+}
+
+export default function PurchaseSimulator({ uid, transactions, availableCents = null, balances, onRegisterPurchase, creditCards }: Props) {
   const { isPrivacyMode } = usePrivacy();
+  const [compareMarket, setCompareMarket] = useState(false);
   const fieldId = useId();
 
   // ── Inputs ──────────────────────────────────────────────────────────────────
@@ -269,6 +285,14 @@ export default function PurchaseSimulator({ balances, onRegisterPurchase, credit
               className="w-full bg-quantum-bg border border-quantum-border rounded-lg px-3 py-2.5 text-sm text-quantum-fg placeholder-quantum-fgMuted focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors"
             />
           </div>
+
+          {!isPrivacyMode && uid && availableCents !== null && purchaseDate === todayLocalISO() && (
+            <details className="col-span-full text-sm" open={compareMarket} onToggle={event => setCompareMarket(event.currentTarget.open)}>
+              <summary className="cursor-pointer py-3 text-quantum-accent">Comparar com Alimentação à vista</summary>
+              {compareMarket && <MarketImpact uid={uid} transactions={transactions} available={availableCents} amount={parseBrlInput(priceRaw) ?? 0} />}
+              <p className="text-xs text-quantum-fgMuted">Usa o preço informado, sem desconto ou parcelas. Requer preço positivo e orçamento de Alimentação neste mês.</p>
+            </details>
+          )}
 
           {/* Parcelas */}
           <div className="space-y-1.5">
