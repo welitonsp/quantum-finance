@@ -16,7 +16,7 @@ type SourceStatus = 'loading' | 'unavailable' | 'ready';
 interface Props {
   budgetAlerts: DashboardBudgetAlert[];
   todayISO?: string;
-  cashRisk?: { date: string; closesPositive: boolean };
+  cashRisk?: { shortfall?: number; date: string; closesPositive: boolean };
   budgetCoverageNotice?: string | null;
   recurringTasks: RecurringTask[];
   recurringStatus: SourceStatus;
@@ -83,9 +83,9 @@ export default function CentroComandoWidget({
       items.push({
         id: `cash-risk-${cashRisk.date}`, tipo: 'projecao',
         titulo: cashRisk.date === todayISO ? 'Caixa de hoje negativo' : `Risco de falta de caixa em ${date}`,
-        descricao: cashRisk.closesPositive
+        descricao: (cashRisk.shortfall ? `Faltam ${formatBRL(cashRisk.shortfall)}. ` : '') + (cashRisk.closesPositive
           ? 'Mesmo com fechamento estimado positivo. Confira a projeção.'
-          : 'Confira a projeção e os compromissos antes de gastar.',
+          : 'Confira a projeção e os compromissos antes de gastar.'),
         urgencia: 'critica', navTarget: 'hoje-projecoes',
         daysUntil: Math.max(0, Math.round((Date.parse(cashRisk.date) - Date.parse(todayISO)) / 86_400_000)),
       });
@@ -272,7 +272,7 @@ export default function CentroComandoWidget({
                 <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${cfg.icon}`} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate text-sm font-medium text-quantum-fg group-hover:text-quantum-accent">{item.nome ?? item.titulo}</span>
+                    <span className="min-w-0 break-words text-sm font-medium text-quantum-fg group-hover:text-quantum-accent">{item.nome ?? item.titulo}</span>
                     <span className={`shrink-0 text-xs font-semibold tabular-nums ${cfg.icon}`}>
                       {isBudget ? `${formatPercent(item.percentUsed as number, 0)} do limite` : cfg.label}
                     </span>
@@ -282,7 +282,7 @@ export default function CentroComandoWidget({
                       <span className={`block h-full rounded-full ${cfg.bar}`} style={{ width: `${Math.min(item.percentUsed as number, 100)}%` }} />
                     </span>
                   )}
-                  <span className="mt-1 block truncate text-xs tabular-nums text-quantum-fgMuted">
+                  <span className="mt-1 block break-words text-xs tabular-nums text-quantum-fgMuted">
                     {isBudget
                       ? `${formatCurrency(item.spentCents, { cents: true })} de ${formatCurrency(item.limitCents, { cents: true })} no orçamento · ${item.month}`
                       : item.descricao}
