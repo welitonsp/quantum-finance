@@ -1,8 +1,10 @@
+import type { Centavos } from '../../shared/types/money';
+import { computeCashflowTimeline, firstNegativeDate } from '../../lib/cashflowTimeline';
 import { describe, expect, it } from 'vitest';
 import type { Debt } from '../../hooks/useDebts';
 import type { CreditCard, RecurringTask, Transaction } from '../../shared/types/transaction';
 import { mapBill } from './bills';
-import { addMonths, buildMonthlyDebts, debtFocusMonth, type MonthlyDebtInput } from './monthlyDebt';
+import { addMonths, debtSchedule, buildMonthlyDebts, debtFocusMonth, type MonthlyDebtInput } from './monthlyDebt';
 
 // Dados fictícios.
 const today = '2026-12-30';
@@ -134,5 +136,57 @@ describe('quanto já deve em cada mês', () => {
       tx({ description: 'Sofá', installmentGroupId: 'g', value_cents: 30_000, date: '2027-01-20' } as Partial<Transaction>),
     ] });
     expect(of(result, '2027-01').groupCents.fixa).toBe(30_000);
+  });
+});
+
+describe('parcelas no caixa de 90 dias', () => {
+  const loan = { ...debt, paidInstallments: 0, installments: 3, remainingCents: 90000 } as Debt;
+  const jan = bill({ kind: 'divida', ref_id: 'd1', amount_cents: 30000, due_date: '2027-01-12' });
+  it('une banco e projeção após o dia 35 sem repetir a primeira parcela nos três cenários', () => {
+    const events = debtSchedule(today, [jan], [loan], [], [])!;
+    expect(events.map(e => e.dueDate)).toEqual(['2027-01-12','2027-02-12','2027-03-12']);
+    for (const incomeScenario of ['pessimistic','median','optimistic'] as const) {
+      const series = computeCashflowTimeline({ today, transactions: [], recurringTasks: [], daysAhead: 90,
+        debtEvents: events, currentBalanceCents: 50000 as Centavos, incomeScenario });
+      expect(firstNegativeDate(series)).toBe('2027-02-12');
+      expect(series[series.length - 1]?.balanceCents).toBe(-40000);
+    }
+  });
+  it('não inclui baixa antecipada, consignado nem vencimento fora do horizonte', () => {
+    const paid = { ...jan, status: 'paga' as const, paidOn: today };
+    const payroll = { ...loan, name: 'Banco (rubrica 123456)', category: 'emprestimo' } as Debt;
+    expect(debtSchedule(today, [], [payroll], [], [])).toEqual([]);
+    expect(debtSchedule(today, [paid], [loan], [], [], 30)).toEqual([]);
+    expect(debtSchedule(today, [jan], [loan], [], [], 44)?.length).toBe(2);
+  });
+  it('inclui o dia 90, exclui o 91 e não projeta o que já foi pago adiantado', () => {
+    const late = { ...loan, dueDayOfMonth: 30 };
+    const first = { ...jan, dueDate: '2027-01-30' };
+    const events = debtSchedule(today, [first], [late], [], [])!;
+    expect(events.map(e => e.dueDate)).toEqual(['2027-01-30', '2027-02-28', '2027-03-30']);
+    const later = debtSchedule(today, [{ ...first, dueDate: '2027-01-31' }], [{ ...late, startDate: '2027-01-01', dueDayOfMonth: 31 }], [], []);
+    expect(later?.map(e => e.dueDate)).toEqual(['2027-01-31', '2027-02-28']);
+    const advance = { ...jan, status: 'paga' as const, month: '2027-02', key: 'd1:2027-02', dueDate: '2027-02-12', paidOn: today };
+    expect(debtSchedule(today, [jan, advance], [{ ...loan, paidInstallments: 1, remainingCents: 60000 as Centavos }], [], [])
+      ?.map(e => e.dueDate)).toEqual(['2027-01-12', '2027-03-12']);
+  });
+  it('não dilui parcelas do extrato na média nem exclui outra despesa de mesmo valor', () => {
+    const history = ['2026-10-12', '2026-11-12', '2026-12-12'].map((date, i) =>
+      tx({ id: 'p' + i, date, description: 'Débito', value_cents: 30000 as Centavos }));
+    const linked = { ...loan, paymentTransactionIds: history.map(t => t.id) };
+    const forecast = (transactions: Transaction[]) => computeCashflowTimeline({
+      today, transactions, recurringTasks: [], daysAhead: 90, currentBalanceCents: 100000 as Centavos,
+      debtEvents: debtSchedule(today, [jan], [linked], transactions, [])!,
+    });
+    const series = forecast(history);
+    expect(firstNegativeDate(series)).toBeNull();
+    expect(series[series.length - 1]?.balanceCents).toBe(10000);
+    const other = { ...history[0]!, id: 'outra' };
+    expect(firstNegativeDate(forecast([...history, other]))).not.toBeNull();
+  });
+  it('pausa diante de lacuna, repetição ou parcela a conferir', () => {
+    expect(debtSchedule(today, [], [loan], [], [])).toBeNull();
+    expect(debtSchedule(today, [jan, jan], [loan], [], [])).toBeNull();
+    expect(debtSchedule(today, [{...jan,status:'a_conferir'}], [loan], [], [])).toBeNull();
   });
 });

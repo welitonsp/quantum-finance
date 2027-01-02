@@ -178,6 +178,7 @@ export function computeCashflowTimeline(params: {
   recurringTasks: RecurringTask[];
   today: string;
   historyComplete?: boolean;
+  debtEvents?: readonly { dueDate: string; description: string; cents: Centavos; paymentTransactionIds?: readonly string[] }[] | undefined;
   daysAhead?: number;
   incomeScenario?: IncomeScenario;
   /**
@@ -233,6 +234,15 @@ export function computeCashflowTimeline(params: {
       direction:   isIn ? 'in' : 'out',
     });
     installmentsByDate.set(tx.date, events);
+  }
+
+  const linkedPayments = new Set<string>();
+  for (const part of params.debtEvents ?? []) {
+    if (part.dueDate <= today || part.dueDate >= endDate) continue;
+    for (const id of part.paymentTransactionIds ?? []) linkedPayments.add(id);
+    const events = installmentsByDate.get(part.dueDate) ?? [];
+    events.push({ type: 'installment', direction: 'out', amountCents: part.cents, description: part.description });
+    installmentsByDate.set(part.dueDate, events);
   }
 
   // Filter active recurring tasks, exclude those covered by installments
@@ -309,10 +319,11 @@ export function computeCashflowTimeline(params: {
   const recurringDescriptions = new Set(
     recurringTasks.filter(t => t.active !== false).map(t => normDesc(t.description)),
   );
+  const registered = registeredBillPayments(transactions, recurringTasks, today);
   const { incomeCents: dailyIncomeCents, expenseCents: dailyExpenseCents, cardExpenseCents, weekly } =
     computeAvgDailyFlowsCents(transactions, today, recurringDescriptions, incomeScenario, new Set(cardById.keys()),
       params.historyComplete === true && params.cards !== undefined && cardById.size === cards.length,
-      registeredBillPayments(transactions, recurringTasks, today));
+      tx => linkedPayments.has(tx.id) || registered(tx));
 
   // Faturas em aberto (fechada a vencer, atual e futuras com parcelas),
   // líquidas de pagamentos e estornos, no dia em que vencem.
