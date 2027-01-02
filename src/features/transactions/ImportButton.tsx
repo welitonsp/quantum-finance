@@ -663,14 +663,14 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
           row.kind && !row.reversal && !row.duplicate && row.amount !== null));
       setShowTaxReview(hasSuggestedExpenses);
       setStatus('success');
-      // Com linha que não entrou, a tela espera a pessoa ler e fechar.
-      if (!hasSuggestedExpenses && invalidCount === 0) setTimeout(() => closeModal(), 3000);
+      const needsReview = !completeBatch || selectedTxs.length !== preview.length || reconciledCount > 0 || stats.overlaps > 0 || stats.duplicates > 0;
+      if (!hasSuggestedExpenses && !needsReview) setTimeout(() => closeModal(), 3000);
     } catch (rawErr) {
       logSanitizedFirebaseError('import_reconcile', rawErr);
       setErrorMessage(getUserFriendlyErrorMessage(rawErr, 'import_reconcile'));
       setStatus('error');
     }
-  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, effectiveInvoiceLinks, cards, targetCard, cardInvoice, linkInvoicePayment, activeCards, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation]);
+  }, [uid, onImportTransactions, existingTransactions, resolveTargetAccount, applyBalance, invoiceTargetsByDate, effectiveInvoiceLinks, cards, targetCard, cardInvoice, linkInvoicePayment, activeCards, accountHistory, preview.length, canOfferBalance, confirmBalance, navigation, stats.overlaps, stats.duplicates]);
 
   const handleApplyMapping = useCallback((mapping: { dateIdx: number; descIdx: number; valueIdx: number }) => {
     if (colMapState?.file) void processFile(colMapState.file, mapping);
@@ -900,6 +900,7 @@ export default function ImportButton({ onImportTransactions, uid, existingTransa
                     {status === 'success' && (
                       <motion.div key="success" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                         <SuccessPanel stats={stats} />
+                        {!showTaxReview && <button type="button" className="btn-quantum-secondary min-h-11 w-full" onClick={closeModal}>Concluir conferência</button>}
                         {showTaxReview && navigation && <div className="my-3 space-y-2 rounded-lg border border-quantum-border p-3">
                           <p>Encontramos possíveis despesas para revisar no Imposto de Renda. Nada foi incluído na simulação.</p>
                           <div className="flex flex-wrap gap-4">

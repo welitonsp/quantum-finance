@@ -36,7 +36,7 @@ export function SuccessPanel({ stats }: { stats: ImportStats }) {
             ? `${stats.invalid} ${stats.invalid === 1 ? 'linha não foi gravada' : 'linhas não foram gravadas'}. Confira o arquivo e importe de novo.`
             : stats.overlaps > 0
             ? `${stats.overlaps} ${stats.overlaps === 1 ? 'linha ficou' : 'linhas ficaram'} sem importar por semelhança com o histórico.`
-            : 'O cofre foi atualizado com sucesso.'}
+            : stats.added + stats.reconciled === 0 ? 'Nenhuma movimentação nova ou conciliada.' : 'Confira abaixo o que foi salvo.'}
         </p>
       </div>
       <div className="flex gap-3">
@@ -61,13 +61,13 @@ export function SuccessPanel({ stats }: { stats: ImportStats }) {
         </p>
         <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-quantum-fgMuted">
           <span>Origem: <strong className="text-quantum-fg">{stats.source}</strong></span>
-          <span>Periodo: <strong className="text-quantum-fg">{periodLabel}</strong></span>
+          <span>Período do arquivo: <strong className="text-quantum-fg">{periodLabel}</strong></span>
         </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full">
         <div className="px-3 py-2.5 bg-quantum-bgSecondary rounded-xl border border-quantum-border text-center">
-          <p className="text-xs text-quantum-fgMuted mb-1">Importaveis</p>
+          <p className="text-xs text-quantum-fgMuted mb-1">Importáveis</p>
           <p className="text-lg font-semibold text-quantum-fg font-mono">{stats.importable}</p>
         </div>
         <div className="px-3 py-2.5 bg-quantum-accent/10 rounded-xl border border-quantum-accent/20 text-center">
@@ -75,22 +75,26 @@ export function SuccessPanel({ stats }: { stats: ImportStats }) {
           <p className="text-lg font-semibold text-quantum-accent font-mono">{stats.reconciled}</p>
         </div>
         <div className="px-3 py-2.5 bg-quantum-redDim rounded-xl border border-quantum-red/20 text-center">
-          <p className="text-xs text-quantum-red mb-1">Invalidas</p>
+          <p className="text-xs text-quantum-red mb-1">Inválidas</p>
           <p className="text-lg font-semibold text-quantum-red font-mono">{stats.invalid}</p>
         </div>
       </div>
 
+      <p className="text-xs text-quantum-fgMuted">
+        Totais do arquivo antes da seleção. Podem incluir duplicatas e linhas que ficaram de fora.
+        {stats.reconciled > 0 && ' As linhas conciliadas atualizam registros existentes sem criar outra despesa ou receita.'}
+      </p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full">
         <div className="px-3 py-2.5 bg-quantum-bgSecondary rounded-xl border border-quantum-border text-center">
           <p className="text-xs text-quantum-fgMuted mb-1">Entradas</p>
           <p className="text-sm font-semibold text-quantum-accent font-mono">{formatCurrency(stats.totalInCents, { cents: true })}</p>
         </div>
         <div className="px-3 py-2.5 bg-quantum-bgSecondary rounded-xl border border-quantum-border text-center">
-          <p className="text-xs text-quantum-fgMuted mb-1">Saidas</p>
+          <p className="text-xs text-quantum-fgMuted mb-1">Saídas</p>
           <p className="text-sm font-semibold text-quantum-red font-mono">{formatCurrency(stats.totalOutCents, { cents: true })}</p>
         </div>
         <div className="px-3 py-2.5 bg-quantum-bgSecondary rounded-xl border border-quantum-border text-center">
-          <p className="text-xs text-quantum-fgMuted mb-1">Saldo</p>
+          <p className="text-xs text-quantum-fgMuted mb-1">Variação do arquivo</p>
           <p className={`text-sm font-semibold font-mono ${stats.netCents >= 0 ? 'text-quantum-accent' : 'text-quantum-red'}`}>{netLabel}</p>
         </div>
       </div>
