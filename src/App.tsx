@@ -41,7 +41,7 @@ import type { Centavos } from './shared/types/money';
 import { ConfirmDeleteModal } from './app/ConfirmDeleteModal';
 import { safeStorageGet, safeStorageSet } from './app/safeStorage';
 import { useCategoryChanges } from './app/useCategoryChanges';
-import { GOVERNANCE_VIEWS, HOJE_VIEWS, WORKSPACE_TABS, pageGroupLabel } from './app/workspaceTabs';
+import { GOVERNANCE_VIEWS, HOJE_VIEWS, WORKSPACE_TABS, workspaceFor, pageGroupLabel } from './app/workspaceTabs';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import { AppShell } from './shared/components/layout/AppShell';
@@ -122,7 +122,8 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
   // H0.1c · Os valores são escondidos dentro das telas (valueMask). Só a tela que
   // a máscara não cobre (texto livre da IA) deixa de montar.
   const renderedPage = privateWorkspaceTitle ? '__privacidade__' : currentPage;
-  const hojeView = HOJE_VIEWS[renderedPage];
+  const workspace = workspaceFor(currentPage);
+  const hojeView = HOJE_VIEWS[workspace];
   const governanceView = GOVERNANCE_VIEWS[renderedPage];
 
   const safeUID = user.uid;
@@ -322,7 +323,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
     .filter(c => c.isActive && c.type !== 'entrada' && !groupOfCategory(c).outOfSpending).map(c => c.name), [categories]);
 
   // As duas projeções dividem a aba do Gêmeo; a troca fica dentro da tela.
-  const tabPage = currentPage === 'simulation' ? 'gemelo' : currentPage;
+  const tabPage = currentPage === 'simulation' ? 'gemelo' : workspace;
   const pageTabs = WORKSPACE_TABS.find(tabs => tabs.some(tab => tab.id === tabPage));
   // A primeira aba é o destino de entrada do grupo nos dois menus.
   const activeSection = pageTabs?.[0]?.id ?? currentPage;
@@ -429,7 +430,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         }
         header={
           <Header
-            currentPage={currentPage}
+            currentPage={workspace}
             currentMonth={currentMonth}
             currentYear={currentYear}
             handlePrevMonth={handlePrevMonth}
@@ -459,7 +460,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
           <MobileBottomNav
             activeSection={activeSection}
             currentPage={currentPage}
-            onNavigate={setCurrentPage}
+            onNavigate={target => target === 'new-transaction' ? openNewTransaction() : setCurrentPage(target)}
             isMenuOpen={isMobileMenuOpen}
             onOpenMenu={() => setIsMobileMenuOpen(true)}
           />
@@ -474,6 +475,87 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
         {tabPage === 'gemelo' && !privateWorkspaceTitle && <ProjectionSwitch page={currentPage} onChange={setCurrentPage} />}
         <ErrorBoundary label={pageGroupLabel(currentPage)} resetKey={currentPage}>
           <Suspense fallback={<QuantumLoader />}>
+                {workspace === 'dashboard' && (
+                  <button type="button" className="btn-quantum-secondary mb-3 min-h-11" aria-expanded={currentPage !== workspace}
+                    onClick={() => setCurrentPage(currentPage === workspace ? 'copilot' : 'dashboard')}>
+                    <BrainCircuit aria-hidden="true" className="h-4 w-4" />
+                    {currentPage === workspace ? 'Analisar meu mês' : 'Fechar análise'}
+                  </button>
+                )}
+                {workspace === 'planning' && (
+                  <button type="button" className="btn-quantum-secondary mb-3 min-h-11" aria-expanded={currentPage === 'shared-finance'}
+                    onClick={() => setCurrentPage(currentPage === 'shared-finance' ? 'planning' : 'shared-finance')}>
+                    {currentPage === 'shared-finance' ? 'Fechar divisão de despesas' : 'Dividir despesas'}
+                  </button>
+                )}
+                {currentPage === 'timeline' && (
+                  <button type="button" className="btn-quantum-secondary mb-3 min-h-11" onClick={() => setCurrentPage('hoje-projecoes')}>
+                    Fechar detalhe dos 90 dias
+                  </button>
+                )}
+                {privateWorkspaceTitle && <PrivateMoneyWorkspace title={privateWorkspaceTitle} />}
+                {(['copilot', 'quantum', 'anti-tarifa'] as const).some(t => t === renderedPage) && (
+                  <>
+                    {renderedPage === 'copilot' ? (
+                      <CopilotPage
+                        reviewTasks={recurringReady && !recurringLoading && !recurringError ? recurringTasks : undefined}
+                        localData={{
+                          transactions,
+                          loading,
+                          error: transactionsError,
+                          hasMore: hasMoreTransactions,
+                          filtered: false,
+                        }}
+                        aiGranted={aiConsentGranted}
+                        aiLoading={aiConsentLoading}
+                        onOpenChat={openChat}
+                      />
+                    ) : aiConsentLoading ? (
+                      <LoadingPage label="Verificando consentimento de IA..." />
+                    ) : (
+                      <AiConsentGate
+                        aiGranted={aiConsentGranted}
+                        loading={false}
+                        onOpenPrivacy={() => setCurrentPage('cofre-privacidade')}
+                      >
+                        {renderedPage === 'quantum' && (
+                          <QuantumAIPage
+                            transactions={displayedTransactions}
+                            allTransactions={allTransactions}
+                            balances={moduleBalances}
+                            coverage={historyCoverage}
+                            recurringTasks={recurringTasks}
+                            recurringCoverage={recurringLoading ? 'loading' : recurringError ? 'unavailable' : 'complete'}
+                            loadingMore={isLoadingMore}
+                            onLoadMore={loadMoreTransactions}
+                            currentMonth={currentMonth}
+                            currentYear={currentYear}
+                          />
+                        )}
+                        {renderedPage === 'anti-tarifa' && <AntiTarifaPage uid={safeUID} />}
+                      </AiConsentGate>
+                    )}
+                  </>
+                )}
+                    {renderedPage === 'timeline' && (
+                      <TimelinePage
+                        debtEvents={timelineDebts ?? undefined}
+                        today={invoiceReferenceDate}
+                        transactions={allTransactions}
+                        recurringTasks={recurringTasks}
+                        currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
+                        cards={activeModule === 'geral' && cashPositionReady && spendingCashBasis ? creditCards : undefined}
+                        status={historyCoverage !== 'complete' ? historyCoverage
+                          : recurringLoading || creditCardsLoading || billsRead.status === 'loading' || spendingPower.commitmentsIssue === 'loading' ? 'loading'
+                          : !timelineDebts || !recurringReady || recurringError || !creditCardsReady || accountsLoadFailed
+                            || !Number.isFinite(moduleBalances?.geral?.saldo)
+                            || (spendingCashBasis && (!cashPositionReady || hasUnconfirmedCurrentInvoiceTotal(creditCards, allTransactions, invoiceReferenceDate)))
+                            ? 'unavailable' : 'ready'}
+                      />
+                    )}
+                    {renderedPage === 'shared-finance' && (
+                      <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
+                    )}
                 {hojeView && (
                   <DashboardContent
                     view={hojeView}
@@ -524,7 +606,6 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     }
                   />
                 )}
-                {privateWorkspaceTitle && <PrivateMoneyWorkspace title={privateWorkspaceTitle} />}
                 {(['history', 'accounts', 'cards', 'contas-a-pagar', 'recurring'] as const).some(t => t === renderedPage) && (
                   <>
                     {renderedPage === 'accounts'  && (
@@ -590,50 +671,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                   </>
                 )}
-                {(['copilot', 'quantum', 'anti-tarifa'] as const).some(t => t === renderedPage) && (
-                  <>
-                    {renderedPage === 'copilot' ? (
-                      <CopilotPage
-                        reviewTasks={recurringReady && !recurringLoading && !recurringError ? recurringTasks : undefined}
-                        localData={{
-                          transactions,
-                          loading,
-                          error: transactionsError,
-                          hasMore: hasMoreTransactions,
-                          filtered: false,
-                        }}
-                        aiGranted={aiConsentGranted}
-                        aiLoading={aiConsentLoading}
-                        onOpenChat={openChat}
-                      />
-                    ) : aiConsentLoading ? (
-                      <LoadingPage label="Verificando consentimento de IA..." />
-                    ) : (
-                      <AiConsentGate
-                        aiGranted={aiConsentGranted}
-                        loading={false}
-                        onOpenPrivacy={() => setCurrentPage('cofre-privacidade')}
-                      >
-                        {renderedPage === 'quantum' && (
-                          <QuantumAIPage
-                            transactions={displayedTransactions}
-                            allTransactions={allTransactions}
-                            balances={moduleBalances}
-                            coverage={historyCoverage}
-                            recurringTasks={recurringTasks}
-                            recurringCoverage={recurringLoading ? 'loading' : recurringError ? 'unavailable' : 'complete'}
-                            loadingMore={isLoadingMore}
-                            onLoadMore={loadMoreTransactions}
-                            currentMonth={currentMonth}
-                            currentYear={currentYear}
-                          />
-                        )}
-                        {renderedPage === 'anti-tarifa' && <AntiTarifaPage uid={safeUID} />}
-                      </AiConsentGate>
-                    )}
-                  </>
-                )}
-                {(['reports', 'timeline', 'calendar'] as const).some(t => t === renderedPage) && (
+                {(['reports', 'calendar'] as const).some(t => t === renderedPage) && (
                   <>
                     {renderedPage === 'reports'  && !privateWorkspaceTitle && (
                       <ReportsContent
@@ -646,28 +684,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                         onLoadMore={() => { void loadMoreTransactions(); }}
                       />
                     )}
-                    {renderedPage === 'timeline' && (
-                      <TimelinePage
-                        debtEvents={timelineDebts ?? undefined}
-                        today={invoiceReferenceDate}
-                        transactions={allTransactions}
-                        recurringTasks={recurringTasks}
-                        currentBalanceCents={toBalanceCents(moduleBalances?.geral?.saldo ?? 0) as Centavos}
-                        cards={activeModule === 'geral' && cashPositionReady && spendingCashBasis ? creditCards : undefined}
-                        status={historyCoverage !== 'complete' ? historyCoverage
-                          : recurringLoading || creditCardsLoading || billsRead.status === 'loading' || spendingPower.commitmentsIssue === 'loading' ? 'loading'
-                          : !timelineDebts || !recurringReady || recurringError || !creditCardsReady || accountsLoadFailed
-                            || !Number.isFinite(moduleBalances?.geral?.saldo)
-                            || (spendingCashBasis && (!cashPositionReady || hasUnconfirmedCurrentInvoiceTotal(creditCards, allTransactions, invoiceReferenceDate)))
-                            ? 'unavailable' : 'ready'}
-                      />
-                    )}
                     {renderedPage === 'calendar' && <CalendarPage uid={safeUID} transactions={allTransactions} />}
                   </>
                 )}
                 {(['planning', 'debts', 'simulation', 'gemelo', 'purchase-simulator'] as const).some(t => t === renderedPage) && (
                   <>
-                    {renderedPage === 'planning'           && <ScenarioSink.Provider value={isAIChatOpen && aiConsentGranted && !aiConsentLoading && !isPrivacyMode ? setScenario : null}><PlanningPage
+                    {workspace === 'planning'              && <ScenarioSink.Provider value={isAIChatOpen && aiConsentGranted && !aiConsentLoading && !isPrivacyMode ? setScenario : null}><PlanningPage
                       uid={safeUID}
                       assets={assetsStatus === 'ready' ? assets : []}
                       tasks={recurringReady ? recurringTasks : []}
@@ -732,19 +754,12 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                 {renderedPage === 'investimentos' && (
                   <InvestmentsPage uid={safeUID} transactions={allTransactions} historyCoverage={historyCoverage} onAddTransaction={add} />
                 )}
-                {(governanceView || renderedPage === 'shared-finance') && (
-                  <>
-                    {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => { setSettingsSection('categorias'); setIsSettingsOpen(true); }} />}
-                    {renderedPage === 'shared-finance' && (
-                      <SharedFinancePage uid={safeUID} displayName={user?.displayName ?? 'Você'} {...(user?.email ? { email: user.email } : {})} />
-                    )}
-                  </>
-                )}
+                {governanceView && <GovernancePage view={governanceView} uid={safeUID} onOpenCategories={() => { setSettingsSection('categorias'); setIsSettingsOpen(true); }} />}
           </Suspense>
         </ErrorBoundary>
       </AppShell>
 
-      {/* No celular o acesso fica dentro de IA, sem botão flutuando sobre ações. */}
+      {/* No celular o acesso fica na análise do mês, sem botão flutuando sobre ações. */}
       {!isPrivacyMode && !isMobileMenuOpen && (
         <button
           type="button"

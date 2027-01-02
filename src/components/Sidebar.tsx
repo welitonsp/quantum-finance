@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigation } from '../contexts/NavigationContext';
 import {
   LayoutDashboard, Clock, Target, ShieldCheck, Settings, LogOut,
-  BrainCircuit, ShoppingBag, Banknote, Wallet,
+  ShoppingBag, Banknote, Wallet,
   PieChart, X, ChevronRight, Search,
   type LucideIcon,
 } from 'lucide-react';
@@ -45,7 +45,6 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'remuneracao', icon: Banknote,      label: 'Remuneração'     },
       { id: 'reports',   icon: PieChart,        label: 'Análises'        },
       { id: 'shopping',  icon: ShoppingBag,     label: 'Compras'         },
-      { id: 'copilot',   icon: BrainCircuit,    label: 'IA'              },
       { id: 'cofre',     icon: ShieldCheck,     label: 'Governança'      },
     ],
   },

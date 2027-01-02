@@ -19,10 +19,7 @@ export const WORKSPACE_TABS = [
     tab('contas-a-pagar'),
   ],
   [
-    tab('copilot'), tab('quantum'), tab('anti-tarifa'),
-  ],
-  [
-    tab('reports'), tab('timeline'), tab('calendar'),
+    tab('reports'), tab('calendar'), tab('anti-tarifa'),
   ],
   [
     tab('patrimonio'), tab('investimentos'),
@@ -38,7 +35,6 @@ export const WORKSPACE_TABS = [
     { id: 'cofre', label: 'Proteção' },
     { id: 'cofre-ia', label: 'Inteligência artificial' },
     { id: 'cofre-privacidade', label: 'Privacidade e meus dados' },
-    tab('shared-finance'),
   ],
 ];
 
@@ -53,14 +49,25 @@ export const GOVERNANCE_VIEWS: Partial<Record<string, GovernanceView>> = {
 // ErrorBoundary de conteúdo ("Anomalia em {label}").
 const PAGE_GROUP_LABELS: Record<string, string> = {
   history: 'Movimentações', accounts: 'Movimentações', cards: 'Movimentações', recurring: 'Movimentações', 'contas-a-pagar': 'Movimentações',
-  copilot: 'IA', quantum: 'IA', 'anti-tarifa': 'IA',
-  reports: 'Análises', timeline: 'Análises', calendar: 'Análises',
+  copilot: 'Hoje', quantum: 'Hoje', 'anti-tarifa': 'Análises',
+  reports: 'Análises', timeline: 'Hoje', calendar: 'Análises',
   planning: 'Planejamento', debts: 'Planejamento', simulation: 'Planejamento', gemelo: 'Planejamento', 'purchase-simulator': 'Planejamento',
-  cofre: 'Governança', 'cofre-ia': 'Governança', 'cofre-privacidade': 'Governança', 'shared-finance': 'Governança',
+  cofre: 'Governança', 'cofre-ia': 'Governança', 'cofre-privacidade': 'Governança', 'shared-finance': 'Planejamento',
   shopping: 'Compras',
   patrimonio: 'Patrimônio', investimentos: 'Patrimônio',
   remuneracao: 'Remuneração', 'remuneracao-anual': 'Remuneração', ir: 'Remuneração',
 };
 export function pageGroupLabel(page: string): string {
   return PAGE_GROUP_LABELS[page] ?? 'Hoje';
+}
+
+/** Endereços antigos abrem o detalhe dentro da área correspondente. */
+export function workspaceFor(page: string): string {
+  switch (page) {
+    case 'copilot':
+    case 'quantum': return 'dashboard';
+    case 'timeline': return 'hoje-projecoes';
+    case 'shared-finance': return 'planning';
+    default: return page;
+  }
 }

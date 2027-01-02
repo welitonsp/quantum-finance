@@ -3,9 +3,10 @@
   "by": [
     "ChatGPT"
   ],
-  "title": "Mercado, caixa e contracheques",
+  "title": "Compras, caixa e navegação mais simples",
   "changes": [
     "Compare a compra à vista com a margem de Hoje e o orçamento de Alimentação em Compras, no chat e no simulador.",
-    "Veja quais meses estão sem contracheque na origem dos valores do Imposto de Renda."
+    "Veja quais meses estão sem contracheque na origem dos valores do Imposto de Renda.",
+    "Abra as análises em Hoje, os próximos 90 dias em Projeções e a divisão de despesas em Planejamento. No celular, use Lançar para registrar uma movimentação."
   ]
 }
