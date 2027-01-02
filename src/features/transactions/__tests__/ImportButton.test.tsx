@@ -626,6 +626,8 @@ describe('ImportButton — ajuste de saldo OFX', () => {
     fireEvent.click(screen.getByRole('button', { name: partial ? 'Importar 1 transação' : 'Importar 2 transações' }));
     await screen.findByText('Ingestão Concluída');
     expect(save).toHaveBeenCalledOnce();
+    expect(screen.getByText(/Totais do arquivo antes da seleção/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Concluir conferência' })).toBeEnabled();
     if (adjusts) expect(balanceMock).toHaveBeenCalledWith('acc-a', '2026-12-04', 99_000, '2026-12-04');
     else expect(balanceMock).not.toHaveBeenCalled();
   });

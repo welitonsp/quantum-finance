@@ -484,6 +484,7 @@ describe('DashboardContent budget alerts', () => {
       const { rerender } = renderDashboard(transactions, params);
       const risk = screen.getByRole('button', { name: /Risco de falta de caixa em 17\/12/ });
       expect(risk).toHaveTextContent('Mesmo com fechamento estimado positivo');
+      expect(risk).toHaveTextContent(/Faltam R\$\s*200,00/);
       fireEvent.click(risk);
       expect(setCurrentPageMock).toHaveBeenCalledWith('hoje-projecoes');
       // A série começa amanhã: receita vencida hoje ou antes e ainda não registrada
