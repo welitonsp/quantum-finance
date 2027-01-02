@@ -558,6 +558,7 @@ const AuthenticatedApp = ({ user, handleLogout }: AuthenticatedAppProps) => {
                     )}
                 {hojeView && (
                   <DashboardContent
+                    key={hojeView === 'projecoes' ? 'projecoes' : 'hoje'}
                     view={hojeView}
                     user={user}
                     transactions={displayedTransactions}
